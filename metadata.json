@@ -1,0 +1,5 @@
+{
+  "name": "TNR Collection System",
+  "description": "A comprehensive system for organizations to submit their training needs requirements to the Ministry of Higher Education, Labour and Skills Development. Users can specify detailed training needs, participant information, location, and justifications in a modern, multi-step form.",
+  "requestFramePermissions": []
+}
