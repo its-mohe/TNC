@@ -472,6 +472,31 @@ const App: React.FC = () => {
         if (submissionError) throw submissionError;
         
         if (trainingRequirements.length > 0) {
+            // Check for new detailed fields and create pending records
+            for (const req of trainingRequirements) {
+              const { data: existingField, error: fieldCheckError } = await supabase
+                .from('detailed_training_fields')
+                .select('id, status')
+                .eq('name', req.detailedField)
+                .eq('main_field', req.mainField)
+                .maybeSingle();
+              
+              if (fieldCheckError) throw fieldCheckError;
+
+              if (!existingField) {
+                // Create new pending detailed field
+                const { error: newFieldError } = await supabase
+                  .from('detailed_training_fields')
+                  .insert({
+                    name: req.detailedField,
+                    main_field: req.mainField,
+                    status: 'pending'
+                  });
+                
+                if (newFieldError) throw newFieldError;
+              }
+            }
+
             const requirementsToInsert = trainingRequirements.map(req => ({ 
                 submission_id: newSubmission.id, main_field: req.mainField, detailed_field: req.detailedField,
                 specialization: req.specialization, training_type: req.trainingType,
@@ -485,6 +510,7 @@ const App: React.FC = () => {
             }
         }
         await queryClient.invalidateQueries({ queryKey: ['submissions', organizationProfile.id] });
+        await queryClient.invalidateQueries({ queryKey: ['publicData'] });
         addNotification({
             type: 'success',
             title: 'Submission Received',
