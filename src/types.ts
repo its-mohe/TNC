@@ -17,6 +17,7 @@ export interface Location {
 export interface TrainingRequirement {
   id: string;
   mainField: string;
+  narrowField: string;
   detailedField: string;
   specialization: string;
   trainingType: TrainingType | null;
@@ -32,7 +33,6 @@ export interface FormData {
   organizationName: string;
   organizationType: string;
   organizationSector: string;
-  employeeCount: string;
   organizationLocation: Location;
   trainingRequirements: TrainingRequirement[];
   justification: string;
@@ -47,7 +47,6 @@ export interface OrganizationProfile {
   subOfficeName?: string;
   type: string;
   sector: string;
-  employeeCount: string;
   location: Location;
 }
 
@@ -56,7 +55,6 @@ export interface DirectoryOrg {
   name: string;
   type: string;
   sector: string;
-  employeeCount: string;
   location: Location;
   officialEmailDomains?: string[];
 }

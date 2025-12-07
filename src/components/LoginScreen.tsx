@@ -88,7 +88,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onStartVerification, onBackTo
                     </form>
                 </div>
                  <div className="mt-4 text-center text-sm text-slate-500 dark:text-slate-400">
-                    <p>Use an email with a domain like @bml.com.mv, @dhiraagu.com.mv, or @finance.gov.mv to register a pre-listed company.</p>
+                    <p>Use an email with a domain like @mohe.gov.mv, @mnsda.gov.mv or @finance.gov.mv to register a pre-listed company.</p>
                 </div>
 
             </main>

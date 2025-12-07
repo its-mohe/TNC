@@ -1,21 +1,23 @@
 // Fix: Removed the triple-slash directive for Vite client types which was causing a "Cannot find type definition" error.
 // This is likely due to a project configuration issue that cannot be resolved in this file.
 // Fix: Imported `useState` and `useEffect` from `react` to resolve hook-related errors.
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { Routes, Route, useNavigate, Navigate, Outlet } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormData, OrganizationProfile, User, DirectoryOrg } from './types';
-import SuccessScreen from './components/SuccessScreen';
-import Dashboard from './components/Dashboard';
-import SubmissionForm from './components/SubmissionForm';
-import LoginScreen from './components/LoginScreen';
-import OrganizationRegistration from './components/Step1Organization';
-import LandingPage from './components/LandingPage';
-import OtpVerification from './components/OtpVerification';
 import { getInitialSubmissionData } from './constants';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { useNotification } from './components/notifications/NotificationContext';
 import SpinnerIcon from './components/icons/SpinnerIcon';
+
+// Lazy load components for performance optimization
+const SuccessScreen = React.lazy(() => import('./components/SuccessScreen'));
+const Dashboard = React.lazy(() => import('./components/Dashboard'));
+const SubmissionForm = React.lazy(() => import('./components/SubmissionForm'));
+const LoginScreen = React.lazy(() => import('./components/LoginScreen'));
+const OrganizationRegistration = React.lazy(() => import('./components/Step1Organization'));
+const LandingPage = React.lazy(() => import('./components/LandingPage'));
+const OtpVerification = React.lazy(() => import('./components/OtpVerification'));
 
 // Fix: Cast `import.meta` to `any` to access Vite environment variables without TypeScript errors.
 const supabaseUrl = (import.meta as any).env.VITE_SUPABASE_URL;
@@ -35,37 +37,44 @@ interface SubmissionPeriod {
 // --- Data Fetching Functions ---
 
 const fetchPublicData = async (supabase: SupabaseClient) => {
-    const directoryPromise = supabase.from('organization_directory').select('id, name, type, sector, employee_count, atoll, island, official_email_domains');
+    const directoryPromise = supabase.from('organization_directory').select('id, name, type, sector, atoll, island, official_email_domains');
     const configPromise = supabase.from('app_config').select('value').eq('key', 'submission_period').maybeSingle();
     const typesPromise = supabase.from('organization_types').select('name').order('id');
     const sectorsPromise = supabase.from('organization_sectors').select('name').order('id');
-    const rangesPromise = supabase.from('employee_count_ranges').select('name').order('id');
     const locationsPromise = supabase.from('locations').select('atoll, island').order('atoll').order('island');
     const mainFieldsPromise = supabase.from('main_training_fields').select('name').order('id');
-    const detailedFieldsPromise = supabase.from('detailed_training_fields').select('name, main_field').order('main_field').order('name');
+    // Fetch narrow fields
+    const narrowFieldsPromise = supabase.from('narrow_training_fields').select('name, main_field').order('name');
+    // Detailed fields now linked to narrow_field
+    const detailedFieldsPromise = supabase.from('detailed_training_fields').select('name, narrow_field').order('narrow_field').order('name');
     const qualLevelsPromise = supabase.from('qualification_levels').select('name').order('id');
     const targetGroupsPromise = supabase.from('target_groups').select('name').order('id');
     const trainingYearsPromise = supabase.from('training_years').select('year').order('year', { ascending: true });
-
+    
+    // Attempt to fetch specializations, but don't fail if the table doesn't exist yet
+    const specializationsPromise = supabase.from('specializations').select('name, detailed_field_name').order('name')
+        .then(res => ({ data: res.data, error: null })) // Swallow error and return null data if fails
+        .catch(err => ({ data: [], error: null }));
 
     const results = await Promise.all([
-        directoryPromise, configPromise, typesPromise, sectorsPromise, rangesPromise,
-        locationsPromise, mainFieldsPromise, detailedFieldsPromise, qualLevelsPromise, targetGroupsPromise,
-        trainingYearsPromise
+        directoryPromise, configPromise, typesPromise, sectorsPromise,
+        locationsPromise, mainFieldsPromise, narrowFieldsPromise, detailedFieldsPromise, qualLevelsPromise, targetGroupsPromise,
+        trainingYearsPromise, specializationsPromise
     ]);
     
-    const errors = results.map(r => r.error).filter(Boolean);
-    if (errors.length > 0) throw errors[0];
+    // Check errors for critical data only (first 11)
+    const criticalErrors = results.slice(0, 11).map((r: any) => r.error).filter(Boolean);
+    if (criticalErrors.length > 0) throw criticalErrors[0];
 
     const [
-        { data: directoryData }, { data: configData }, { data: typesData }, { data: sectorsData }, { data: rangesData },
-        { data: locationsData }, { data: mainFieldsData }, { data: detailedFieldsData }, { data: qualLevelsData }, { data: targetGroupsData },
-        { data: trainingYearsData }
-    ] = results;
+        { data: directoryData }, { data: configData }, { data: typesData }, { data: sectorsData },
+        { data: locationsData }, { data: mainFieldsData }, { data: narrowFieldsData }, { data: detailedFieldsData }, 
+        { data: qualLevelsData }, { data: targetGroupsData },
+        { data: trainingYearsData }, { data: specializationsData }
+    ] = results as any;
 
-    const organizationDirectory = (directoryData || []).map(org => ({
+    const organizationDirectory = (directoryData || []).map((org: any) => ({
       ...org,
-      employeeCount: org.employee_count,
       officialEmailDomains: org.official_email_domains,
       location: { atoll: org.atoll, island: org.island }
     }));
@@ -80,24 +89,34 @@ const fetchPublicData = async (supabase: SupabaseClient) => {
         return acc;
     }, {});
 
-    const detailedTrainingFields = (detailedFieldsData || []).reduce((acc: Record<string, string[]>, field: { name: string, main_field: string }) => {
-        if (!acc[field.main_field]) acc[field.main_field] = [];
-        acc[field.main_field].push(field.name);
-        return acc;
-    }, {});
+    const narrowTrainingFields = (narrowFieldsData || []).map((field: any) => ({
+        name: field.name,
+        mainField: field.main_field
+    }));
+
+    const detailedTrainingFields = (detailedFieldsData || []).map((field: any) => ({
+        name: field.name,
+        narrowField: field.narrow_field
+    }));
+
+    const specializations = (specializationsData || []).map((spec: any) => ({
+        name: spec.name,
+        detailedFieldName: spec.detailed_field_name
+    }));
 
     return {
         organizationDirectory,
         submissionPeriod,
-        organizationTypes: (typesData || []).map(item => item.name),
-        organizationSectors: (sectorsData || []).map(item => item.name),
-        employeeCountRanges: (rangesData || []).map(item => item.name),
+        organizationTypes: (typesData || []).map((item: any) => item.name),
+        organizationSectors: (sectorsData || []).map((item: any) => item.name),
         locations,
-        mainTrainingFields: (mainFieldsData || []).map(item => item.name),
+        mainTrainingFields: (mainFieldsData || []).map((item: any) => item.name),
+        narrowTrainingFields,
         detailedTrainingFields,
-        qualificationLevels: (qualLevelsData || []).map(item => item.name),
-        targetGroups: (targetGroupsData || []).map(item => item.name),
-        trainingYears: (trainingYearsData || []).map(item => item.year.toString()),
+        specializations,
+        qualificationLevels: (qualLevelsData || []).map((item: any) => item.name),
+        targetGroups: (targetGroupsData || []).map((item: any) => item.name),
+        trainingYears: (trainingYearsData || []).map((item: any) => item.year.toString()),
     };
 };
 
@@ -111,16 +130,13 @@ const fetchOrganizationProfile = async (
   const { data: { user: currentUser } } = await supabase.auth.getUser();
   if (!currentUser || !currentUser.email) return null;
 
-  const userEmailDomain = currentUser.email.split('@')[1];
-  if (!userEmailDomain) return null;
-
   // Strategy 1: Check if user is already a member of an organization
   const { data: membership, error: membershipError } = await supabase
     .from('organization_members')
     .select(`
       organization_id,
       organizations (
-        id, name, sub_office_name, type, sector, employee_count, atoll, island
+        id, name, sub_office_name, type, sector, atoll, island
       )
     `)
     .eq('user_id', currentUser.id)
@@ -139,103 +155,8 @@ const fetchOrganizationProfile = async (
       subOfficeName: org.sub_office_name,
       type: org.type,
       sector: org.sector,
-      employeeCount: org.employee_count,
       location: { atoll: org.atoll, island: org.island }
     };
-  }
-
-  // Strategy 2: Find via Organization Directory (for users not yet members)
-  const parentOrgFromDir = organizationDirectory.find(
-    org => org.officialEmailDomains?.includes(userEmailDomain)
-  );
-  
-  if (parentOrgFromDir) {
-    const { data: profile, error } = await supabase
-      .from('organizations')
-      .select('*')
-      .eq('name', parentOrgFromDir.name)
-      .limit(1)
-      .single();
-      
-    if (error && error.code !== 'PGRST116') throw error;
-    
-    if (profile) {
-      // Automatically add user to this organization
-      await supabase
-        .from('organization_members')
-        .insert({
-          organization_id: profile.id,
-          user_id: currentUser.id,
-          role: 'member'
-        })
-        .select()
-        .single();
-
-      return {
-        id: profile.id,
-        name: profile.name,
-        subOfficeName: profile.sub_office_name,
-        type: profile.type,
-        sector: profile.sector,
-        employeeCount: profile.employee_count,
-        location: { atoll: profile.atoll, island: profile.island }
-      };
-    }
-  }
-
-  // Strategy 3: Find via other users with the same email domain (for non-directory orgs)
-  const { data: domainUserProfiles, error: domainUsersError } = await supabase
-    .from('profiles')
-    .select('id')
-    .like('email', `%@${userEmailDomain}`);
-  
-  if (domainUsersError) {
-    console.warn("Could not query profiles by domain:", domainUsersError);
-    return null;
-  }
-  
-  if (domainUserProfiles && domainUserProfiles.length > 0) {
-    const domainUserIds = domainUserProfiles.map(p => p.id);
-    
-    // Find organizations where domain users are members
-    const { data: orgMemberships, error: orgError } = await supabase
-      .from('organization_members')
-      .select(`
-        organization_id,
-        organizations (
-          id, name, sub_office_name, type, sector, employee_count, atoll, island
-        )
-      `)
-      .in('user_id', domainUserIds)
-      .limit(1)
-      .single();
-      
-    if (orgError && orgError.code !== 'PGRST116') throw orgError;
-    
-    if (orgMemberships && orgMemberships.organizations) {
-      const org = orgMemberships.organizations as any;
-      
-      // Automatically add this user to the organization
-      await supabase
-        .from('organization_members')
-        .insert({
-          organization_id: org.id,
-          user_id: currentUser.id,
-          role: 'member'
-        })
-        .select()
-        .single();
-
-      return {
-        id: org.id,
-        name: org.name,
-        subOfficeName: org.sub_office_name,
-        type: org.type,
-        sector: org.sector,
-        employeeCount: org.employee_count,
-        location: { atoll: org.atoll, island: org.island }
-      };
-    }
   }
   
   return null; // No profile found, user needs to register
@@ -247,7 +168,7 @@ const fetchSubmissions = async (supabase: SupabaseClient, orgProfile: Organizati
     // 1. Find all organization profiles with the same parent name.
     const { data: allOrgProfiles, error: profilesError } = await supabase
         .from('organizations')
-        .select('id, name, sub_office_name, type, sector, employee_count, atoll, island')
+        .select('id, name, sub_office_name, type, sector, atoll, island')
         .eq('name', orgProfile.name);
 
     if (profilesError) throw profilesError;
@@ -260,16 +181,12 @@ const fetchSubmissions = async (supabase: SupabaseClient, orgProfile: Organizati
     if (error) throw error;
     if (!submissionsData) return [];
 
-    // Fix: Define a type for organization profiles fetched from the database to
-    // resolve errors where properties were being accessed on an 'unknown' type. This
-    // ensures `submissionProfile` is correctly typed.
     type OrgProfileFromDB = {
         id: string;
         name: string;
         sub_office_name?: string | null;
         type: string;
         sector: string;
-        employee_count: string;
         atoll: string;
         island: string;
     };
@@ -279,7 +196,6 @@ const fetchSubmissions = async (supabase: SupabaseClient, orgProfile: Organizati
 
     return submissionsData.map((sub: any) => {
         const submissionProfile = profilesById.get(sub.organization_id);
-        // This case should ideally not happen if data integrity is maintained.
         if (!submissionProfile) {
             console.warn(`Could not find profile for submission with org ID: ${sub.organization_id}`);
             return null;
@@ -293,10 +209,9 @@ const fetchSubmissions = async (supabase: SupabaseClient, orgProfile: Organizati
             organizationName: orgDisplayName,
             organizationType: submissionProfile.type, 
             organizationSector: submissionProfile.sector, 
-            employeeCount: submissionProfile.employee_count,
             organizationLocation: { atoll: submissionProfile.atoll, island: submissionProfile.island },
             trainingRequirements: (sub.training_requirements || []).map((req: any) => ({
-                id: req.id, mainField: req.main_field, detailedField: req.detailed_field,
+                id: req.id, mainField: req.main_field, narrowField: req.narrow_field, detailedField: req.detailed_field,
                 specialization: req.specialization, trainingType: req.training_type,
                 qualificationLevel: req.qualification_level, targetGroup: req.target_group,
                 traineeCount: req.trainee_count, preferredYears: req.preferred_years,
@@ -306,6 +221,13 @@ const fetchSubmissions = async (supabase: SupabaseClient, orgProfile: Organizati
         };
     }).filter((s): s is FormData => s !== null); // Filter out nulls and satisfy TypeScript
 };
+
+const LoadingScreen = () => (
+    <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400">
+        <SpinnerIcon className="w-8 h-8 animate-spin text-indigo-500" />
+        <p className="mt-4 text-lg">Loading...</p>
+    </div>
+);
 
 
 const App: React.FC = () => {
@@ -416,7 +338,6 @@ const App: React.FC = () => {
         sub_office_name: profileData.subOfficeName,
         type: profileData.type,
         sector: profileData.sector,
-        employee_count: profileData.employeeCount,
         atoll: profileData.location.atoll,
         island: profileData.location.island,
       };
@@ -458,7 +379,7 @@ const App: React.FC = () => {
     navigate('/');
   };
 
-  const handleNewSubmission = async (submissionData: Omit<FormData, 'organizationName' | 'organizationType' | 'organizationSector' | 'employeeCount' | 'organizationLocation' | 'submissionId' | 'submissionDate'>) => {
+  const handleNewSubmission = async (submissionData: Omit<FormData, 'organizationName' | 'organizationType' | 'organizationSector' | 'organizationLocation' | 'submissionId' | 'submissionDate'>) => {
     if (!organizationProfile) return;
     try {
         const { trainingRequirements, ...submissionDetails } = submissionData;
@@ -478,7 +399,7 @@ const App: React.FC = () => {
                 .from('detailed_training_fields')
                 .select('id, status')
                 .eq('name', req.detailedField)
-                .eq('main_field', req.mainField)
+                .eq('narrow_field', req.narrowField) // Changed to narrow_field check
                 .maybeSingle();
               
               if (fieldCheckError) throw fieldCheckError;
@@ -489,7 +410,7 @@ const App: React.FC = () => {
                   .from('detailed_training_fields')
                   .insert({
                     name: req.detailedField,
-                    main_field: req.mainField,
+                    narrow_field: req.narrowField, // Link to narrow field
                     status: 'pending'
                   });
                 
@@ -498,7 +419,10 @@ const App: React.FC = () => {
             }
 
             const requirementsToInsert = trainingRequirements.map(req => ({ 
-                submission_id: newSubmission.id, main_field: req.mainField, detailed_field: req.detailedField,
+                submission_id: newSubmission.id, 
+                main_field: req.mainField, 
+                narrow_field: req.narrowField,
+                detailed_field: req.detailedField,
                 specialization: req.specialization, training_type: req.trainingType,
                 qualification_level: req.qualificationLevel, target_group: req.targetGroup,
                 trainee_count: req.traineeCount, preferred_years: req.preferredYears
@@ -530,32 +454,26 @@ const App: React.FC = () => {
   const ProtectedRoutes = () => {
     if (!user) return <Navigate to="/login" replace />;
     if (isProfileLoading) {
-      return (
-        <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400">
-            <SpinnerIcon className="w-8 h-8 animate-spin text-indigo-500" />
-            <p className="mt-4 text-lg">Loading Your Profile...</p>
-        </div>
-      );
+      return <LoadingScreen />;
     }
     if (!organizationProfile) return <Navigate to="/register" replace />;
-    return <Outlet />;
+    return (
+        <Suspense fallback={<LoadingScreen />}>
+            <Outlet />
+        </Suspense>
+    );
   };
 
   const isLoading = isAuthLoading || isPublicDataLoading;
 
   if (isLoading) {
-      return (
-          <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400">
-              <SpinnerIcon className="w-8 h-8 animate-spin text-indigo-500" />
-              <p className="mt-4 text-lg">Loading Application...</p>
-          </div>
-      );
+      return <LoadingScreen />;
   }
 
   const submissionPeriod = publicData?.submissionPeriod || { start: null, end: null };
 
   return (
-    <>
+    <Suspense fallback={<LoadingScreen />}>
       <Routes>
         <Route path="/" element={
           user ? <Navigate to="/dashboard" /> : <LandingPage onGetStarted={() => navigate('/login')} submissionPeriod={submissionPeriod} />
@@ -580,7 +498,6 @@ const App: React.FC = () => {
             directory={publicData?.organizationDirectory || []}
             organizationTypes={publicData?.organizationTypes || []}
             organizationSectors={publicData?.organizationSectors || []}
-            employeeCountRanges={publicData?.employeeCountRanges || []}
             locations={publicData?.locations || {}}
             onLogout={handleLogout}
           />
@@ -604,7 +521,9 @@ const App: React.FC = () => {
               onCancel={() => navigate('/dashboard')}
               initialData={getInitialSubmissionData()}
               mainTrainingFields={publicData?.mainTrainingFields || []}
-              detailedTrainingFields={publicData?.detailedTrainingFields || {}}
+              narrowTrainingFields={publicData?.narrowTrainingFields || []}
+              detailedTrainingFields={publicData?.detailedTrainingFields || []}
+              specializations={publicData?.specializations || []}
               qualificationLevels={publicData?.qualificationLevels || []}
               targetGroups={publicData?.targetGroups || []}
               trainingYears={publicData?.trainingYears || []}
@@ -620,7 +539,7 @@ const App: React.FC = () => {
         
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </>
+    </Suspense>
   );
 };
 

@@ -13,7 +13,6 @@ import CalendarIcon from './icons/CalendarIcon';
 import BriefcaseIcon from './icons/BriefcaseIcon';
 import UsersIcon from './icons/UsersIcon';
 import Pagination from './Pagination';
-import MemberManagement from './MemberManagement';
 
 interface SubmissionPeriod {
     start: Date | null;
@@ -52,6 +51,7 @@ const SubmissionDetail: React.FC<{ submission: FormData, id: string }> = ({ subm
                     </div>
                     <dl className="border-t border-slate-200 dark:border-slate-700 divide-y divide-slate-200 dark:divide-slate-700">
                         <DetailItem label="Main Field" value={req.mainField} />
+                        <DetailItem label="Narrow Field" value={req.narrowField} />
                         <DetailItem label="Detailed Field" value={req.detailedField} />
                         <DetailItem label="Specialization" value={req.specialization} />
                         <DetailItem label="Training Type" value={req.trainingType} />
@@ -139,6 +139,7 @@ const Dashboard: React.FC<DashboardProps> = ({ organizationProfile, submissions,
 
     const inRequirements = submission.trainingRequirements.some(req => 
         (req.mainField?.toLowerCase() || '').includes(query) ||
+        (req.narrowField?.toLowerCase() || '').includes(query) || // Added narrowField search
         (req.detailedField?.toLowerCase() || '').includes(query) ||
         (req.specialization?.toLowerCase() || '').includes(query)
     );
@@ -371,7 +372,6 @@ const Dashboard: React.FC<DashboardProps> = ({ organizationProfile, submissions,
                             <dl>
                                 <DetailItem label="Org. Type" value={organizationProfile.type} isSubtle />
                                 <DetailItem label="Sector" value={organizationProfile.sector} isSubtle />
-                                <DetailItem label="Employees" value={organizationProfile.employeeCount} isSubtle />
                                 <DetailItem label="Location" value={`${organizationProfile.location.island}, ${organizationProfile.location.atoll}`} isSubtle />
                             </dl>
                         </div>
@@ -382,12 +382,6 @@ const Dashboard: React.FC<DashboardProps> = ({ organizationProfile, submissions,
                             Register New Office / Branch
                         </button>
                     </div>
-
-                    {/* Member Management */}
-                    <MemberManagement
-                      organizationId={organizationProfile.id}
-                      supabase={supabase}
-                    />
                 </div>
             </div>
         </div>

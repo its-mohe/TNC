@@ -5,6 +5,8 @@ import Tooltip from './Tooltip';
 import SpinnerIcon from './icons/SpinnerIcon';
 import ConfirmationModal from './ConfirmationModal';
 import LogoutIcon from './icons/LogoutIcon';
+import BuildingOfficeIcon from './icons/BuildingOfficeIcon';
+import UsersIcon from './icons/UsersIcon';
 
 interface OrganizationRegistrationProps {
   user: User;
@@ -13,17 +15,15 @@ interface OrganizationRegistrationProps {
   directory: DirectoryOrg[];
   organizationTypes: string[];
   organizationSectors: string[];
-  employeeCountRanges: string[];
   locations: Record<string, string[]>;
 }
 
-const OrganizationRegistration: React.FC<OrganizationRegistrationProps> = ({ user, onRegister, onLogout, directory, organizationTypes, organizationSectors, employeeCountRanges, locations }) => {
+const OrganizationRegistration: React.FC<OrganizationRegistrationProps> = ({ user, onRegister, onLogout, directory, organizationTypes, organizationSectors, locations }) => {
   const [formData, setFormData] = useState<Partial<OrganizationProfile & { subOfficeName: string }>>({
     name: '',
     subOfficeName: '',
     type: '',
     sector: '',
-    employeeCount: '',
     location: { atoll: '', island: '' },
   });
   const [errors, setErrors] = useState<Record<string, React.ReactNode | null>>({});
@@ -32,12 +32,31 @@ const OrganizationRegistration: React.FC<OrganizationRegistrationProps> = ({ use
   const [isSubOfficeRegistration, setIsSubOfficeRegistration] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+  const [orgCategory, setOrgCategory] = useState<'public' | 'private'>('public');
   
   const updateFormData = (data: Partial<OrganizationProfile & { subOfficeName: string }>) => {
     setFormData((prev) => ({ ...prev, ...data }));
   };
   
+  const handleCategoryChange = (category: 'public' | 'private') => {
+    if (category === orgCategory) return;
+    
+    setOrgCategory(category);
+    // Reset form data when switching context to avoid carrying over invalid states
+    setFormData({
+        name: '',
+        subOfficeName: '',
+        type: '',
+        sector: '',
+        location: { atoll: '', island: '' },
+    });
+    setIsOrgSelected(false);
+    setErrors({});
+    setIsSubOfficeRegistration(false);
+  };
+
   const handleNameInputChange = (name: string) => {
+    // Only used for Public search
     const wasOrgSelected = isOrgSelected;
     const matchingOrg = directory.find(org => org.name === name);
     
@@ -46,7 +65,6 @@ const OrganizationRegistration: React.FC<OrganizationRegistrationProps> = ({ use
             name,
             type: '',
             sector: '',
-            employeeCount: '',
             location: { atoll: '', island: '' },
             subOfficeName: '',
         });
@@ -61,6 +79,12 @@ const OrganizationRegistration: React.FC<OrganizationRegistrationProps> = ({ use
     }
   }
 
+  const handlePrivateNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      updateFormData({ name: e.target.value });
+      // In private mode, we don't select from directory, so we don't lock fields
+      setIsOrgSelected(false); 
+  };
+
   const handleOptionSelect = (selectedOrg: DirectoryOrg) => {
     setIsLoading(true);
     // Use a small timeout to allow the loading spinner to be visible, providing clear feedback
@@ -74,13 +98,11 @@ const OrganizationRegistration: React.FC<OrganizationRegistrationProps> = ({ use
         if (isSubOfficeRegistration) {
             updateFormData({
                 ...baseUpdate,
-                employeeCount: '', 
                 location: { atoll: '', island: '' },
             });
         } else {
             updateFormData({
                 ...baseUpdate,
-                employeeCount: selectedOrg.employeeCount,
                 location: selectedOrg.location,
             });
         }
@@ -107,17 +129,17 @@ const OrganizationRegistration: React.FC<OrganizationRegistrationProps> = ({ use
   const validate = useCallback(() => {
     const newErrors: Record<string, React.ReactNode> = {};
     let isValid = true;
-    if (!formData.name?.trim()) { newErrors.name = "Parent Organization name is required."; isValid = false; }
+    if (!formData.name?.trim()) { newErrors.name = "Organization name is required."; isValid = false; }
     if (isSubOfficeRegistration && !formData.subOfficeName?.trim()) { newErrors.subOfficeName = "Branch/Office name is required."; isValid = false; }
     if (!formData.type) { newErrors.type = "Please select an organization type."; isValid = false; }
     if (!formData.sector) { newErrors.sector = "Please select a primary sector."; isValid = false; }
-    if (!formData.employeeCount) { newErrors.employeeCount = "Please select the number of employees."; isValid = false; }
     if (!formData.location?.atoll || !formData.location?.island) {
         newErrors.location = "Location (atoll and island) is required.";
         isValid = false;
     }
 
-    if (isValid && isOrgSelected) { 
+    // Only validate domain if it's a Public/Directory selected org
+    if (isValid && isOrgSelected && orgCategory === 'public') { 
         const selectedOrg = directory.find(org => org.name === formData.name);
         if (selectedOrg?.officialEmailDomains?.length) {
             const userEmailDomain = user.email.split('@')[1];
@@ -135,7 +157,7 @@ const OrganizationRegistration: React.FC<OrganizationRegistrationProps> = ({ use
 
     setErrors(newErrors);
     return isValid;
-  }, [formData, isSubOfficeRegistration, user, isOrgSelected, directory]);
+  }, [formData, isSubOfficeRegistration, user, isOrgSelected, directory, orgCategory]);
 
   useEffect(() => {
     if (hasAttemptedSubmit) {
@@ -152,7 +174,6 @@ const OrganizationRegistration: React.FC<OrganizationRegistrationProps> = ({ use
             name: formData.name!,
             type: formData.type!,
             sector: formData.sector!,
-            employeeCount: formData.employeeCount!,
             location: formData.location!,
             ...(isSubOfficeRegistration && { subOfficeName: formData.subOfficeName! }),
         };
@@ -170,8 +191,10 @@ const OrganizationRegistration: React.FC<OrganizationRegistrationProps> = ({ use
 
   const formInputStyles = `block w-full rounded-lg shadow-sm focus:border-indigo-500 focus:ring-indigo-500 px-3 py-2.5 text-base placeholder-slate-400 dark:placeholder-slate-500`;
   
-  const isFieldsDisabled = isOrgSelected;
-  const isBranchFieldsDisabled = isOrgSelected && !isSubOfficeRegistration;
+  // Fields are disabled only if we have selected a public org from the directory.
+  // In private mode, isOrgSelected is always false, so fields are always editable.
+  const isFieldsDisabled = isOrgSelected && orgCategory === 'public';
+  const isBranchFieldsDisabled = isFieldsDisabled && !isSubOfficeRegistration;
   const isIslandDisabled = isBranchFieldsDisabled || !formData.location?.atoll;
 
 
@@ -206,20 +229,90 @@ const OrganizationRegistration: React.FC<OrganizationRegistrationProps> = ({ use
         <div className="max-w-3xl mx-auto bg-white dark:bg-slate-800/50 p-6 sm:p-10 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700">
             <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Organization Details</h2>
             <p className="mt-2 text-slate-600 dark:text-slate-400">
-                Search for your organization to auto-fill details, or enter them manually if not listed.
+                Please select your organization category and enter your details.
             </p>
+
             <fieldset disabled={isLoading} className="mt-8 space-y-6">
+                {/* Category Selection */}
                 <div>
-                  <SearchableSelect
-                    id="organizationName"
-                    label={<>{isSubOfficeRegistration ? "Parent Organization Name" : "Organization Name"}<span className="text-red-500 ml-1">*</span></>}
-                    options={directory}
-                    value={formData.name || ''}
-                    onInputChange={handleNameInputChange}
-                    onOptionSelect={handleOptionSelect}
-                    errorMessage={errors.name || undefined}
-                    placeholder="Search or type organization name..."
-                  />
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-3">Organization Category</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <button
+                      type="button"
+                      onClick={() => handleCategoryChange('public')}
+                      className={`relative flex items-center p-4 rounded-xl border-2 transition-all duration-200 text-left ${
+                        orgCategory === 'public'
+                          ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-500/10 ring-1 ring-indigo-600'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
+                      }`}
+                    >
+                      <div className={`p-2 rounded-lg mr-4 ${orgCategory === 'public' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500'}`}>
+                        <BuildingOfficeIcon className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <p className={`font-semibold ${orgCategory === 'public' ? 'text-indigo-900 dark:text-indigo-100' : 'text-slate-900 dark:text-white'}`}>
+                          Public / State Owned
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Ministries, Councils, SOEs</p>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleCategoryChange('private')}
+                      className={`relative flex items-center p-4 rounded-xl border-2 transition-all duration-200 text-left ${
+                        orgCategory === 'private'
+                          ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-500/10 ring-1 ring-indigo-600'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
+                      }`}
+                    >
+                      <div className={`p-2 rounded-lg mr-4 ${orgCategory === 'private' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500'}`}>
+                        <UsersIcon className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <p className={`font-semibold ${orgCategory === 'private' ? 'text-indigo-900 dark:text-indigo-100' : 'text-slate-900 dark:text-white'}`}>
+                          Private / NGO
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Companies, Associations, etc.</p>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Organization Name Input */}
+                <div>
+                  {orgCategory === 'public' ? (
+                      <SearchableSelect
+                        id="organizationName"
+                        label={<>{isSubOfficeRegistration ? "Parent Organization Name" : "Organization Name"}<span className="text-red-500 ml-1">*</span></>}
+                        options={directory}
+                        value={formData.name || ''}
+                        onInputChange={handleNameInputChange}
+                        onOptionSelect={handleOptionSelect}
+                        errorMessage={errors.name || undefined}
+                        placeholder="Search for your organization..."
+                      />
+                  ) : (
+                      <div>
+                        <label htmlFor="privateOrgName" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                           {isSubOfficeRegistration ? "Parent Organization Name" : "Organization Name"}<span className="text-red-500 ml-1">*</span>
+                        </label>
+                        <input
+                            type="text"
+                            id="privateOrgName"
+                            value={formData.name || ''}
+                            onChange={handlePrivateNameChange}
+                            className={`mt-1 ${formInputStyles} ${getBorderClass('name')}`}
+                            placeholder="Enter full organization name"
+                        />
+                        {errors.name && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{errors.name}</p>}
+                      </div>
+                  )}
+                  {orgCategory === 'public' && !isOrgSelected && !formData.name && (
+                      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                        Cannot find your public organization? Please contact support or try "Private" if applicable.
+                      </p>
+                  )}
                 </div>
 
                 <div className="relative flex items-start">
@@ -282,20 +375,6 @@ const OrganizationRegistration: React.FC<OrganizationRegistrationProps> = ({ use
                             {organizationSectors.map(sector => <option key={sector} value={sector}>{sector}</option>)}
                         </select>
                         {errors.sector && <p id="sector-error" className="mt-2 text-sm text-red-600 dark:text-red-400">{errors.sector}</p>}
-                    </div>
-                    <div>
-                        <label htmlFor="employeeCount" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-                            {isSubOfficeRegistration ? 'Employees (this office)' : 'Number of Employees'}<span className="text-red-500 ml-1">*</span>
-                        </label>
-                        <select id="employeeCount" name="employeeCount" value={formData.employeeCount} onChange={handleChange} disabled={isBranchFieldsDisabled} 
-                          className={`mt-1 ${formInputStyles} ${getBorderClass('employeeCount')} ${getDisabledClass(isBranchFieldsDisabled)}`}
-                          aria-invalid={!!errors.employeeCount}
-                          aria-describedby={errors.employeeCount ? 'employeeCount-error' : undefined}
-                        >
-                            <option value="">Select a range</option>
-                            {employeeCountRanges.map(range => <option key={range} value={range}>{range}</option>)}
-                        </select>
-                        {errors.employeeCount && <p id="employeeCount-error" className="mt-2 text-sm text-red-600 dark:text-red-400">{errors.employeeCount}</p>}
                     </div>
                 </div>
                 <div className={`pt-4`}>

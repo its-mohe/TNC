@@ -75,7 +75,7 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({ options, value, onI
             aria-autocomplete="list"
         />
        </div>
-      {errorMessage && <p id={`${id}-error`} className="mt-2 text-sm text-red-600 dark:text-red-400">{errorMessage}</p>}
+      {errorMessage && <div id={`${id}-error`} className="mt-2 text-sm text-red-600 dark:text-red-400">{errorMessage}</div>}
       {isOpen && filteredOptions.length > 0 && (
         <ul
           id={listboxId}

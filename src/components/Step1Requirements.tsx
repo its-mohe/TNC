@@ -7,7 +7,9 @@ import ChevronRightIcon from './icons/ChevronRightIcon';
 interface Step1Props {
   onNext: () => void;
   mainTrainingFields: string[];
-  detailedTrainingFields: Record<string, string[]>;
+  narrowTrainingFields: { name: string; mainField: string }[];
+  detailedTrainingFields: { name: string; narrowField: string }[];
+  specializations: { name: string; detailedFieldName: string }[];
   qualificationLevels: string[];
   targetGroups: string[];
   trainingYears: string[];
@@ -16,7 +18,9 @@ interface Step1Props {
 const Step1Requirements: React.FC<Step1Props> = ({
   onNext,
   mainTrainingFields,
+  narrowTrainingFields,
   detailedTrainingFields,
+  specializations,
   qualificationLevels,
   targetGroups,
   trainingYears,
@@ -43,6 +47,7 @@ const Step1Requirements: React.FC<Step1Props> = ({
     append({
       id: crypto.randomUUID(),
       mainField: '',
+      narrowField: '',
       detailedField: '',
       specialization: '',
       trainingType: null,
@@ -79,7 +84,9 @@ const Step1Requirements: React.FC<Step1Props> = ({
             isOpen={openRequirements.includes(index)}
             onToggle={() => toggleRequirement(index)}
             mainTrainingFields={mainTrainingFields}
+            narrowTrainingFields={narrowTrainingFields}
             detailedTrainingFields={detailedTrainingFields}
+            specializations={specializations}
             qualificationLevels={qualificationLevels}
             targetGroups={targetGroups}
             trainingYears={trainingYears}

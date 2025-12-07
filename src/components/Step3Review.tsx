@@ -42,7 +42,6 @@ const Step3Review: React.FC<Step3Props> = ({ organizationProfile, onBack, onSubm
                 <DetailItem label="Organization Name" value={orgDisplayName} />
                 <DetailItem label="Organization Type" value={organizationProfile.type} />
                 <DetailItem label="Primary Sector" value={organizationProfile.sector} />
-                <DetailItem label="Number of Employees" value={organizationProfile.employeeCount} />
                 <DetailItem label="Location" value={`${organizationProfile.location.island}, ${organizationProfile.location.atoll}`} />
             </dl>
         </div>
@@ -63,6 +62,7 @@ const Step3Review: React.FC<Step3Props> = ({ organizationProfile, onBack, onSubm
               </div>
               <dl className="border-t border-slate-200 dark:border-slate-700 divide-y divide-slate-200 dark:divide-slate-700">
                 <DetailItem label="Main Field" value={req.mainField} />
+                <DetailItem label="Narrow Field" value={req.narrowField} />
                 <DetailItem label="Detailed Field" value={req.detailedField} />
                 <DetailItem label="Specialization" value={req.specialization} />
                 <DetailItem label="Training Type" value={req.trainingType} />

@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { useForm, FormProvider } from 'react-hook-form';
 import { FormData as FormDataType, TrainingRequirement, OrganizationProfile } from '../types';
 import ProgressBar from './ProgressBar';
@@ -10,11 +10,13 @@ import XIcon from './icons/XIcon';
 
 interface SubmissionFormProps {
     organizationProfile: OrganizationProfile;
-    onSubmit: (submissionData: Omit<FormDataType, 'organizationName' | 'organizationType' | 'organizationSector' | 'employeeCount' | 'organizationLocation' | 'submissionId' | 'submissionDate'>) => void;
+    onSubmit: (submissionData: Omit<FormDataType, 'organizationName' | 'organizationType' | 'organizationSector' | 'organizationLocation' | 'submissionId' | 'submissionDate'>) => void;
     onCancel: () => void;
-    initialData: Omit<FormDataType, 'organizationName' | 'organizationType' | 'organizationSector' | 'employeeCount' | 'organizationLocation'>;
+    initialData: Omit<FormDataType, 'organizationName' | 'organizationType' | 'organizationSector' | 'organizationLocation'>;
     mainTrainingFields: string[];
-    detailedTrainingFields: Record<string, string[]>;
+    narrowTrainingFields: { name: string; mainField: string }[];
+    detailedTrainingFields: { name: string; narrowField: string }[];
+    specializations: { name: string; detailedFieldName: string }[];
     qualificationLevels: string[];
     targetGroups: string[];
     trainingYears: string[];
@@ -26,7 +28,9 @@ const SubmissionForm: React.FC<SubmissionFormProps> = ({
     onCancel, 
     initialData,
     mainTrainingFields,
+    narrowTrainingFields,
     detailedTrainingFields,
+    specializations,
     qualificationLevels,
     targetGroups,
     trainingYears,
@@ -41,6 +45,11 @@ const SubmissionForm: React.FC<SubmissionFormProps> = ({
         defaultValues: initialData,
         mode: 'onTouched',
     });
+
+    // Scroll to top when step changes
+    useEffect(() => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, [currentStep]);
 
     const handleNext = async () => {
         let isValid = false;
@@ -61,7 +70,7 @@ const SubmissionForm: React.FC<SubmissionFormProps> = ({
         if (step > 0 && step < currentStep) setCurrentStep(step);
     }, [currentStep]);
 
-    const handleFormSubmit = (data: Omit<FormDataType, 'organizationName' | 'organizationType' | 'organizationSector' | 'employeeCount' | 'organizationLocation' | 'submissionId' | 'submissionDate'>) => {
+    const handleFormSubmit = (data: Omit<FormDataType, 'organizationName' | 'organizationType' | 'organizationSector' | 'organizationLocation' | 'submissionId' | 'submissionDate'>) => {
         setIsSubmitConfirmModalOpen(false);
         onSubmit(data);
     };
@@ -77,7 +86,9 @@ const SubmissionForm: React.FC<SubmissionFormProps> = ({
                     <Step1Requirements
                         onNext={handleNext}
                         mainTrainingFields={mainTrainingFields}
+                        narrowTrainingFields={narrowTrainingFields}
                         detailedTrainingFields={detailedTrainingFields}
+                        specializations={specializations}
                         qualificationLevels={qualificationLevels}
                         targetGroups={targetGroups}
                         trainingYears={trainingYears}

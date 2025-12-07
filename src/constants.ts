@@ -1,10 +1,11 @@
 import { FormData, TrainingType } from './types';
 
-export const getInitialSubmissionData = (): Omit<FormData, 'organizationName' | 'organizationType' | 'organizationSector' | 'employeeCount' | 'organizationLocation'> => ({
+export const getInitialSubmissionData = (): Omit<FormData, 'organizationName' | 'organizationType' | 'organizationSector' | 'organizationLocation'> => ({
   trainingRequirements: [
     {
       id: crypto.randomUUID(),
       mainField: '',
+      narrowField: '',
       detailedField: '',
       specialization: '',
       trainingType: null,
