@@ -1,6 +1,7 @@
+
 import React, { useState, useCallback, useEffect } from 'react';
 import { useForm, FormProvider } from 'react-hook-form';
-import { FormData as FormDataType, TrainingRequirement, OrganizationProfile } from '../types';
+import { FormData as FormDataType, TrainingRequirement, OrganizationProfile, TNRCycle } from '../types';
 import ProgressBar from './ProgressBar';
 import Step1Requirements from './Step1Requirements';
 import Step2Contact from './Step2Contact';
@@ -13,6 +14,7 @@ interface SubmissionFormProps {
     onSubmit: (submissionData: Omit<FormDataType, 'organizationName' | 'organizationType' | 'organizationSector' | 'organizationLocation' | 'submissionId' | 'submissionDate'>) => void;
     onCancel: () => void;
     initialData: Omit<FormDataType, 'organizationName' | 'organizationType' | 'organizationSector' | 'organizationLocation'>;
+    activeCycle: TNRCycle | null;
     mainTrainingFields: string[];
     narrowTrainingFields: { name: string; mainField: string }[];
     detailedTrainingFields: { name: string; narrowField: string }[];
@@ -27,6 +29,7 @@ const SubmissionForm: React.FC<SubmissionFormProps> = ({
     onSubmit, 
     onCancel, 
     initialData,
+    activeCycle,
     mainTrainingFields,
     narrowTrainingFields,
     detailedTrainingFields,
@@ -121,7 +124,14 @@ const SubmissionForm: React.FC<SubmissionFormProps> = ({
                 <header className="bg-white/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 backdrop-blur-md sticky top-0 z-40">
                     <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
                         <div>
-                            <h1 className="text-xl font-bold text-slate-800 dark:text-white tracking-tight">New TNR Submission</h1>
+                            <div className="flex items-center gap-2">
+                                <h1 className="text-xl font-bold text-slate-800 dark:text-white tracking-tight">New TNR Submission</h1>
+                                {activeCycle && (
+                                    <span className="inline-flex items-center rounded-md bg-indigo-50 dark:bg-indigo-500/10 px-2 py-1 text-xs font-medium text-indigo-700 dark:text-indigo-400 ring-1 ring-inset ring-indigo-700/10 dark:ring-indigo-400/20">
+                                        {activeCycle.name}
+                                    </span>
+                                )}
+                            </div>
                             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Fill out the details for your new training requirement.</p>
                         </div>
                          <div className="flex items-center gap-3">

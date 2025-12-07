@@ -1,7 +1,8 @@
+
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { FormData, OrganizationProfile, TrainingType } from '../types';
+import { FormData, OrganizationProfile, TrainingType, TNRCycle } from '../types';
 import { getSubmissionStatus } from '../constants';
 import PlusIcon from './icons/PlusIcon';
 import ChevronRightIcon from './icons/ChevronRightIcon';
@@ -14,17 +15,12 @@ import BriefcaseIcon from './icons/BriefcaseIcon';
 import UsersIcon from './icons/UsersIcon';
 import Pagination from './Pagination';
 
-interface SubmissionPeriod {
-    start: Date | null;
-    end: Date | null;
-}
-
 interface DashboardProps {
   organizationProfile: OrganizationProfile;
   submissions: FormData[];
   onNew: () => void;
   onLogout: () => void;
-  submissionPeriod: SubmissionPeriod;
+  activeCycle: TNRCycle | null;
   supabase: SupabaseClient;
 }
 
@@ -93,14 +89,14 @@ const StatsCard: React.FC<{ title: string; value: string | number; icon: React.R
 );
 
 
-const Dashboard: React.FC<DashboardProps> = ({ organizationProfile, submissions, onNew, onLogout, submissionPeriod, supabase }) => {
+const Dashboard: React.FC<DashboardProps> = ({ organizationProfile, submissions, onNew, onLogout, activeCycle, supabase }) => {
   const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const navigate = useNavigate();
   
-  const submissionStatus = getSubmissionStatus(submissionPeriod.start, submissionPeriod.end);
+  const submissionStatus = getSubmissionStatus(activeCycle);
 
   const statusStyles = {
       success: {

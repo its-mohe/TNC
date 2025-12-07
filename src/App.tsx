@@ -4,7 +4,7 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { Routes, Route, useNavigate, Navigate, Outlet } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FormData, OrganizationProfile, User, DirectoryOrg } from './types';
+import { FormData, OrganizationProfile, User, DirectoryOrg, TNRCycle } from './types';
 import { getInitialSubmissionData } from './constants';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { useNotification } from './components/notifications/NotificationContext';
@@ -29,16 +29,18 @@ if (!supabaseUrl || !supabaseAnonKey) {
 
 const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-interface SubmissionPeriod {
-    start: Date | null;
-    end: Date | null;
-}
-
 // --- Data Fetching Functions ---
 
 const fetchPublicData = async (supabase: SupabaseClient) => {
     const directoryPromise = supabase.from('organization_directory').select('id, name, type, sector, atoll, island, official_email_domains');
-    const configPromise = supabase.from('app_config').select('value').eq('key', 'submission_period').maybeSingle();
+    
+    // Fetch Active TNR Cycle
+    const cyclePromise = supabase.from('tnr_cycles')
+        .select('id, name, description, start_date, end_date, associated_training_years')
+        .eq('is_active', true)
+        .eq('status', 'active')
+        .maybeSingle();
+
     const typesPromise = supabase.from('organization_types').select('name').order('id');
     const sectorsPromise = supabase.from('organization_sectors').select('name').order('id');
     const locationsPromise = supabase.from('locations').select('atoll, island').order('atoll').order('island');
@@ -57,7 +59,7 @@ const fetchPublicData = async (supabase: SupabaseClient) => {
         .catch(err => ({ data: [], error: null }));
 
     const results = await Promise.all([
-        directoryPromise, configPromise, typesPromise, sectorsPromise,
+        directoryPromise, cyclePromise, typesPromise, sectorsPromise,
         locationsPromise, mainFieldsPromise, narrowFieldsPromise, detailedFieldsPromise, qualLevelsPromise, targetGroupsPromise,
         trainingYearsPromise, specializationsPromise
     ]);
@@ -67,7 +69,7 @@ const fetchPublicData = async (supabase: SupabaseClient) => {
     if (criticalErrors.length > 0) throw criticalErrors[0];
 
     const [
-        { data: directoryData }, { data: configData }, { data: typesData }, { data: sectorsData },
+        { data: directoryData }, { data: cycleData }, { data: typesData }, { data: sectorsData },
         { data: locationsData }, { data: mainFieldsData }, { data: narrowFieldsData }, { data: detailedFieldsData }, 
         { data: qualLevelsData }, { data: targetGroupsData },
         { data: trainingYearsData }, { data: specializationsData }
@@ -79,9 +81,14 @@ const fetchPublicData = async (supabase: SupabaseClient) => {
       location: { atoll: org.atoll, island: org.island }
     }));
 
-    const submissionPeriod = configData?.value
-      ? { start: new Date(configData.value.start), end: new Date(configData.value.end) }
-      : { start: null, end: null };
+    const activeCycle: TNRCycle | null = cycleData ? {
+        id: cycleData.id,
+        name: cycleData.name,
+        description: cycleData.description,
+        startDate: new Date(cycleData.start_date),
+        endDate: new Date(cycleData.end_date),
+        associatedTrainingYears: cycleData.associated_training_years || []
+    } : null;
 
     const locations = (locationsData || []).reduce((acc: Record<string, string[]>, loc: { atoll: string, island: string }) => {
         if (!acc[loc.atoll]) acc[loc.atoll] = [];
@@ -106,7 +113,7 @@ const fetchPublicData = async (supabase: SupabaseClient) => {
 
     return {
         organizationDirectory,
-        submissionPeriod,
+        activeCycle,
         organizationTypes: (typesData || []).map((item: any) => item.name),
         organizationSectors: (sectorsData || []).map((item: any) => item.name),
         locations,
@@ -381,6 +388,17 @@ const App: React.FC = () => {
 
   const handleNewSubmission = async (submissionData: Omit<FormData, 'organizationName' | 'organizationType' | 'organizationSector' | 'organizationLocation' | 'submissionId' | 'submissionDate'>) => {
     if (!organizationProfile) return;
+    const activeCycle = publicData?.activeCycle;
+    
+    if (!activeCycle) {
+         addNotification({
+            type: 'error',
+            title: 'Submission Failed',
+            message: "There is no active submission cycle available.",
+        });
+        return;
+    }
+
     try {
         const { trainingRequirements, ...submissionDetails } = submissionData;
         const { data: newSubmission, error: submissionError } = await supabase
@@ -388,7 +406,8 @@ const App: React.FC = () => {
           .insert({ 
             justification: submissionDetails.justification, contact_name: submissionDetails.contactName,
             contact_email: submissionDetails.contactEmail, contact_phone: submissionDetails.contactPhone,
-            organization_id: organizationProfile.id 
+            organization_id: organizationProfile.id,
+            tnr_cycle_id: activeCycle.id
           }).select().single();
         if (submissionError) throw submissionError;
         
@@ -425,7 +444,8 @@ const App: React.FC = () => {
                 detailed_field: req.detailedField,
                 specialization: req.specialization, training_type: req.trainingType,
                 qualification_level: req.qualificationLevel, target_group: req.targetGroup,
-                trainee_count: req.traineeCount, preferred_years: req.preferredYears
+                trainee_count: req.traineeCount,
+                preferred_years: req.preferredYears
             }));
             const { error: reqError } = await supabase.from('training_requirements').insert(requirementsToInsert);
             if (reqError) {
@@ -470,13 +490,20 @@ const App: React.FC = () => {
       return <LoadingScreen />;
   }
 
-  const submissionPeriod = publicData?.submissionPeriod || { start: null, end: null };
+  const activeCycle = publicData?.activeCycle || null;
+
+  // Filter training years if the active cycle has specific associated years
+  let availableTrainingYears = publicData?.trainingYears || [];
+  if (activeCycle && activeCycle.associatedTrainingYears && activeCycle.associatedTrainingYears.length > 0) {
+      const allowedYears = activeCycle.associatedTrainingYears.map(String);
+      availableTrainingYears = availableTrainingYears.filter((y: string) => allowedYears.includes(y));
+  }
 
   return (
     <Suspense fallback={<LoadingScreen />}>
       <Routes>
         <Route path="/" element={
-          user ? <Navigate to="/dashboard" /> : <LandingPage onGetStarted={() => navigate('/login')} submissionPeriod={submissionPeriod} />
+          user ? <Navigate to="/dashboard" /> : <LandingPage onGetStarted={() => navigate('/login')} activeCycle={activeCycle} />
         }/>
         <Route path="/login" element={
           user ? <Navigate to="/dashboard" /> : <LoginScreen onStartVerification={handleStartVerification} onBackToHome={() => navigate('/')} />
@@ -510,7 +537,7 @@ const App: React.FC = () => {
               submissions={submissions || []}
               onNew={() => navigate('/dashboard/new-submission')}
               onLogout={handleLogout}
-              submissionPeriod={submissionPeriod}
+              activeCycle={activeCycle}
               supabase={supabase}
             />
           } />
@@ -520,13 +547,14 @@ const App: React.FC = () => {
               onSubmit={handleNewSubmission}
               onCancel={() => navigate('/dashboard')}
               initialData={getInitialSubmissionData()}
+              activeCycle={activeCycle}
               mainTrainingFields={publicData?.mainTrainingFields || []}
               narrowTrainingFields={publicData?.narrowTrainingFields || []}
               detailedTrainingFields={publicData?.detailedTrainingFields || []}
               specializations={publicData?.specializations || []}
               qualificationLevels={publicData?.qualificationLevels || []}
               targetGroups={publicData?.targetGroups || []}
-              trainingYears={publicData?.trainingYears || []}
+              trainingYears={availableTrainingYears}
             />
           } />
           <Route path="/dashboard/success" element={

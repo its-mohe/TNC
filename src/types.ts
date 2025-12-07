@@ -1,3 +1,4 @@
+
 export interface User {
   name: string;
   email: string;
@@ -57,4 +58,13 @@ export interface DirectoryOrg {
   sector: string;
   location: Location;
   officialEmailDomains?: string[];
+}
+
+export interface TNRCycle {
+  id: string;
+  name: string;
+  description: string | null;
+  startDate: Date;
+  endDate: Date;
+  associatedTrainingYears: number[];
 }
