@@ -1,7 +1,7 @@
 import React, { useMemo, useId, useState, useRef, useEffect, useCallback } from 'react';
 import { useFormContext, Controller } from 'react-hook-form';
-import { get } from 'react-hook-form';
-import { TrainingRequirement, TrainingType } from '../types';
+import { get, FieldErrors } from 'react-hook-form';
+import { TrainingRequirement, TrainingType, FormData as AppFormData } from '../types';
 import TrashIcon from './icons/TrashIcon';
 import ChevronDownIcon from './icons/ChevronDownIcon';
 import Tooltip from './Tooltip';
@@ -11,7 +11,7 @@ interface Props {
   index: number;
   removeRequirement: (index: number) => void;
   isRemovable: boolean;
-  formErrors: any; // react-hook-form errors object
+  formErrors: FieldErrors<AppFormData>;
   isOpen: boolean;
   onToggle: () => void;
   mainTrainingFields: string[];
@@ -196,7 +196,7 @@ const TrainingRequirementForm: React.FC<Props> = ({
     return getFieldError(fieldName) ? 'border-red-400 ring-1 ring-red-400' : 'border-slate-300 dark:border-slate-600';
   }
 
-  const handleRemove = (e: React.MouseEvent) => {
+  const handleRemove = (e: React.SyntheticEvent) => {
     e.stopPropagation();
     removeRequirement(index);
   };
@@ -230,7 +230,7 @@ const TrainingRequirementForm: React.FC<Props> = ({
           {isRemovable && (
             <div
               onClick={handleRemove}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleRemove(e as any); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleRemove(e); }}
               role="button"
               tabIndex={0}
               className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-500 hover:bg-red-100 dark:hover:bg-red-500/10 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-red-500 transition-colors"

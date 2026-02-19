@@ -165,7 +165,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, activeCycle }) 
                             <div className="mb-8 flex flex-col items-center justify-center animate-fade-in-up">
                                 <img
                                     className="h-24 w-auto mb-6"
-                                    src="https://wxjqgufljgcfbojdaebj.supabase.co/storage/v1/object/public/downloads/Ministry%20logo.png"
+                                    src="https://bpmnojveiyqsmkhxnjus.supabase.co/storage/v1/object/public/icons/Ministry%20Logo.png"
                                     alt="Ministry of Higher Education, Labour and Skills Development Logo"
                                 />
                                 <p className="text-lg sm:text-xl font-medium text-slate-700 dark:text-slate-300">

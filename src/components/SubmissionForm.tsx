@@ -1,7 +1,26 @@
 
 import React, { useState, useCallback, useEffect } from 'react';
 import { useForm, FormProvider } from 'react-hook-form';
-import { FormData as FormDataType, TrainingRequirement, OrganizationProfile, TNRCycle } from '../types';
+import { FormData as FormDataType, OrganizationProfile, TNRCycle } from '../types';
+
+const DRAFT_KEY = 'tnr_form_draft_v1';
+
+const loadDraft = (): Partial<FormDataType> | null => {
+    try {
+        const saved = localStorage.getItem(DRAFT_KEY);
+        return saved ? (JSON.parse(saved) as Partial<FormDataType>) : null;
+    } catch {
+        return null;
+    }
+};
+
+const saveDraft = (data: unknown): void => {
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(data)); } catch { /* storage unavailable */ }
+};
+
+const clearDraft = (): void => {
+    try { localStorage.removeItem(DRAFT_KEY); } catch { /* storage unavailable */ }
+};
 import ProgressBar from './ProgressBar';
 import Step1Requirements from './Step1Requirements';
 import Step2Contact from './Step2Contact';
@@ -40,14 +59,24 @@ const SubmissionForm: React.FC<SubmissionFormProps> = ({
 }) => {
     const [currentStep, setCurrentStep] = useState(1);
     const [isSubmitConfirmModalOpen, setIsSubmitConfirmModalOpen] = useState(false);
-    
+    const [hasDraft, setHasDraft] = useState(false);
+
     const steps = ['Requirements', 'Justification', 'Review & Submit'];
     const totalSteps = steps.length;
-    
+
+    const savedDraft = loadDraft();
     const methods = useForm<FormDataType>({
-        defaultValues: initialData,
+        defaultValues: (savedDraft ?? initialData) as FormDataType,
         mode: 'onTouched',
     });
+
+    // Persist draft on every change
+    useEffect(() => {
+        if (savedDraft) setHasDraft(true);
+        const subscription = methods.watch((data) => saveDraft(data));
+        return () => subscription.unsubscribe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [methods]);
 
     // Scroll to top when step changes
     useEffect(() => {
@@ -74,8 +103,14 @@ const SubmissionForm: React.FC<SubmissionFormProps> = ({
     }, [currentStep]);
 
     const handleFormSubmit = (data: Omit<FormDataType, 'organizationName' | 'organizationType' | 'organizationSector' | 'organizationLocation' | 'submissionId' | 'submissionDate'>) => {
+        clearDraft();
         setIsSubmitConfirmModalOpen(false);
         onSubmit(data);
+    };
+
+    const handleCancel = () => {
+        clearDraft();
+        onCancel();
     };
 
     const handleOpenSubmitConfirmation = () => {
@@ -136,7 +171,7 @@ const SubmissionForm: React.FC<SubmissionFormProps> = ({
                         </div>
                          <div className="flex items-center gap-3">
                             <button
-                                onClick={onCancel}
+                                onClick={handleCancel}
                                 className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900 transition-colors"
                             >
                                 <XIcon className="w-5 h-5" />
@@ -147,6 +182,13 @@ const SubmissionForm: React.FC<SubmissionFormProps> = ({
                 </header>
                 <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
                     <div className="max-w-5xl mx-auto">
+                        {hasDraft && (
+                            <div className="mb-6 flex items-center gap-3 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
+                                <svg className="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" /></svg>
+                                <span>Draft restored from your last session.</span>
+                                <button onClick={() => { methods.reset(initialData as FormDataType); clearDraft(); setHasDraft(false); }} className="ml-auto text-xs font-semibold underline hover:no-underline">Discard draft</button>
+                            </div>
+                        )}
                         <ProgressBar currentStep={currentStep} steps={steps} goToStep={goToStep} />
                         <div className="mt-12 bg-white dark:bg-slate-800 p-6 sm:p-10 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700 transition-all duration-300">
                             <form onSubmit={e => e.preventDefault()}>

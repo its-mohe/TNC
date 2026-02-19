@@ -43,7 +43,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onStartVerification, onBackTo
                 <div className="text-center">
                     <img
                         className="mx-auto h-20 w-auto"
-                        src="https://wxjqgufljgcfbojdaebj.supabase.co/storage/v1/object/public/downloads/Ministry%20logo.png"
+                        src="https://bpmnojveiyqsmkhxnjus.supabase.co/storage/v1/object/public/icons/Ministry%20Logo.png"
                         alt="Ministry of Higher Education, Labour and Skills Development Logo"
                     />
                     <h1 className="mt-6 text-3xl sm:text-4xl font-bold text-slate-800 dark:text-white tracking-tight">

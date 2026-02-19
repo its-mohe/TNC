@@ -92,9 +92,18 @@ const StatsCard: React.FC<{ title: string; value: string | number; icon: React.R
 const Dashboard: React.FC<DashboardProps> = ({ organizationProfile, submissions, onNew, onLogout, activeCycle, supabase }) => {
   const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState<string>('');
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+      setCurrentPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
   
   const submissionStatus = getSubmissionStatus(activeCycle);
 
@@ -128,24 +137,21 @@ const Dashboard: React.FC<DashboardProps> = ({ organizationProfile, submissions,
   );
 
   const filteredSubmissions = useMemo(() => sortedSubmissions.filter(submission => {
-    if (!searchQuery.trim()) return true;
-    const query = searchQuery.toLowerCase();
+    if (!debouncedSearchQuery.trim()) return true;
+    const query = debouncedSearchQuery.toLowerCase();
 
     const inJustification = submission.justification?.toLowerCase().includes(query);
 
-    const inRequirements = submission.trainingRequirements.some(req => 
+    const inRequirements = submission.trainingRequirements.some(req =>
         (req.mainField?.toLowerCase() || '').includes(query) ||
-        (req.narrowField?.toLowerCase() || '').includes(query) || // Added narrowField search
+        (req.narrowField?.toLowerCase() || '').includes(query) ||
         (req.detailedField?.toLowerCase() || '').includes(query) ||
         (req.specialization?.toLowerCase() || '').includes(query)
     );
 
     return inJustification || inRequirements;
-  }), [sortedSubmissions, searchQuery]);
-  
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery]);
+  }), [sortedSubmissions, debouncedSearchQuery]);
+
   
   const totalPages = Math.ceil(filteredSubmissions.length / ITEMS_PER_PAGE);
   
@@ -310,7 +316,7 @@ const Dashboard: React.FC<DashboardProps> = ({ organizationProfile, submissions,
                             <div className="text-center bg-white dark:bg-slate-800 p-12 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700">
                                 <SearchIcon className="mx-auto h-12 w-12 text-slate-400" />
                                 <h3 className="mt-2 text-sm font-medium text-slate-900 dark:text-white">No Matching Submissions</h3>
-                                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Your search for "{searchQuery}" did not return any results.</p>
+                                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Your search for "{debouncedSearchQuery}" did not return any results.</p>
                                 <div className="mt-6">
                                     <button
                                         onClick={() => setSearchQuery('')}

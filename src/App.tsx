@@ -1,10 +1,7 @@
-// Fix: Removed the triple-slash directive for Vite client types which was causing a "Cannot find type definition" error.
-// This is likely due to a project configuration issue that cannot be resolved in this file.
-// Fix: Imported `useState` and `useEffect` from `react` to resolve hook-related errors.
 import React, { useState, useEffect, Suspense } from 'react';
 import { Routes, Route, useNavigate, Navigate, Outlet } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FormData, OrganizationProfile, User, DirectoryOrg, TNRCycle } from './types';
+import { FormData, OrganizationProfile, User, DirectoryOrg, TNRCycle, TrainingType } from './types';
 import { getInitialSubmissionData } from './constants';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { useNotification } from './components/notifications/NotificationContext';
@@ -19,9 +16,21 @@ const OrganizationRegistration = React.lazy(() => import('./components/Step1Orga
 const LandingPage = React.lazy(() => import('./components/LandingPage'));
 const OtpVerification = React.lazy(() => import('./components/OtpVerification'));
 
-// Fix: Cast `import.meta` to `any` to access Vite environment variables without TypeScript errors.
-const supabaseUrl = (import.meta as any).env.VITE_SUPABASE_URL;
-const supabaseAnonKey = (import.meta as any).env.VITE_SUPABASE_ANON_KEY;
+// --- DB row types (shapes returned by Supabase queries) ---
+type NameRow = { name: string };
+type YearRow = { year: number };
+type LocationRow = { atoll: string; island: string };
+type NarrowFieldRow = { name: string; main_field: string };
+type DetailedFieldRow = { name: string; narrow_field: string };
+type SpecializationRow = { name: string; detailed_field_name: string };
+type DirectoryRow = { id: string; name: string; type: string; sector: string; atoll: string; island: string; official_email_domains: string[] | null };
+type CycleRow = { id: string; name: string; description: string | null; start_date: string; end_date: string; associated_training_years: number[] };
+type OrgRelation = { id: string; name: string; sub_office_name: string | null; type: string; sector: string; atoll: string; island: string };
+type TrainingReqRow = { id: string; main_field: string; narrow_field: string | null; detailed_field: string; specialization: string | null; training_type: string | null; qualification_level: string | null; target_group: string; trainee_count: number; preferred_years: string[] };
+type SubmissionRow = { id: string; organization_id: string; submitted_at: string | null; justification: string | null; contact_name: string; contact_email: string; contact_phone: string; training_requirements: TrainingReqRow[] };
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error('Missing Supabase environment variables. Please add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your environment.');
@@ -55,8 +64,10 @@ const fetchPublicData = async (supabase: SupabaseClient) => {
     
     // Attempt to fetch specializations, but don't fail if the table doesn't exist yet
     const specializationsPromise = supabase.from('specializations').select('name, detailed_field_name').order('name')
-        .then(res => ({ data: res.data, error: null })) // Swallow error and return null data if fails
-        .catch(err => ({ data: [], error: null }));
+        .then(
+            res => ({ data: res.data, error: null }),
+            () => ({ data: [] as SpecializationRow[], error: null })
+        );
 
     const results = await Promise.all([
         directoryPromise, cyclePromise, typesPromise, sectorsPromise,
@@ -65,17 +76,23 @@ const fetchPublicData = async (supabase: SupabaseClient) => {
     ]);
     
     // Check errors for critical data only (first 11)
-    const criticalErrors = results.slice(0, 11).map((r: any) => r.error).filter(Boolean);
+    const criticalErrors = results.slice(0, 11).map(r => r.error).filter(Boolean);
     if (criticalErrors.length > 0) throw criticalErrors[0];
 
-    const [
-        { data: directoryData }, { data: cycleData }, { data: typesData }, { data: sectorsData },
-        { data: locationsData }, { data: mainFieldsData }, { data: narrowFieldsData }, { data: detailedFieldsData }, 
-        { data: qualLevelsData }, { data: targetGroupsData },
-        { data: trainingYearsData }, { data: specializationsData }
-    ] = results as any;
+    const directoryData   = results[0].data  as DirectoryRow[]     | null;
+    const cycleData       = results[1].data  as CycleRow           | null;
+    const typesData       = results[2].data  as NameRow[]          | null;
+    const sectorsData     = results[3].data  as NameRow[]          | null;
+    const locationsData   = results[4].data  as LocationRow[]      | null;
+    const mainFieldsData  = results[5].data  as NameRow[]          | null;
+    const narrowFieldsData    = results[6].data  as NarrowFieldRow[]   | null;
+    const detailedFieldsData  = results[7].data  as DetailedFieldRow[] | null;
+    const qualLevelsData      = results[8].data  as NameRow[]          | null;
+    const targetGroupsData    = results[9].data  as NameRow[]          | null;
+    const trainingYearsData   = results[10].data as YearRow[]          | null;
+    const specializationsData = results[11].data as SpecializationRow[] | null;
 
-    const organizationDirectory = (directoryData || []).map((org: any) => ({
+    const organizationDirectory = (directoryData || []).map((org: DirectoryRow) => ({
       ...org,
       officialEmailDomains: org.official_email_domains,
       location: { atoll: org.atoll, island: org.island }
@@ -90,23 +107,23 @@ const fetchPublicData = async (supabase: SupabaseClient) => {
         associatedTrainingYears: cycleData.associated_training_years || []
     } : null;
 
-    const locations = (locationsData || []).reduce((acc: Record<string, string[]>, loc: { atoll: string, island: string }) => {
+    const locations = (locationsData || []).reduce((acc: Record<string, string[]>, loc: LocationRow) => {
         if (!acc[loc.atoll]) acc[loc.atoll] = [];
         acc[loc.atoll].push(loc.island);
         return acc;
     }, {});
 
-    const narrowTrainingFields = (narrowFieldsData || []).map((field: any) => ({
+    const narrowTrainingFields = (narrowFieldsData || []).map((field: NarrowFieldRow) => ({
         name: field.name,
         mainField: field.main_field
     }));
 
-    const detailedTrainingFields = (detailedFieldsData || []).map((field: any) => ({
+    const detailedTrainingFields = (detailedFieldsData || []).map((field: DetailedFieldRow) => ({
         name: field.name,
         narrowField: field.narrow_field
     }));
 
-    const specializations = (specializationsData || []).map((spec: any) => ({
+    const specializations = (specializationsData || []).map((spec: SpecializationRow) => ({
         name: spec.name,
         detailedFieldName: spec.detailed_field_name
     }));
@@ -114,16 +131,16 @@ const fetchPublicData = async (supabase: SupabaseClient) => {
     return {
         organizationDirectory,
         activeCycle,
-        organizationTypes: (typesData || []).map((item: any) => item.name),
-        organizationSectors: (sectorsData || []).map((item: any) => item.name),
+        organizationTypes: (typesData || []).map((item: NameRow) => item.name),
+        organizationSectors: (sectorsData || []).map((item: NameRow) => item.name),
         locations,
-        mainTrainingFields: (mainFieldsData || []).map((item: any) => item.name),
+        mainTrainingFields: (mainFieldsData || []).map((item: NameRow) => item.name),
         narrowTrainingFields,
         detailedTrainingFields,
         specializations,
-        qualificationLevels: (qualLevelsData || []).map((item: any) => item.name),
-        targetGroups: (targetGroupsData || []).map((item: any) => item.name),
-        trainingYears: (trainingYearsData || []).map((item: any) => item.year.toString()),
+        qualificationLevels: (qualLevelsData || []).map((item: NameRow) => item.name),
+        targetGroups: (targetGroupsData || []).map((item: NameRow) => item.name),
+        trainingYears: (trainingYearsData || []).map((item: YearRow) => item.year.toString()),
     };
 };
 
@@ -151,11 +168,11 @@ const fetchOrganizationProfile = async (
     .single();
 
   if (membershipError && membershipError.code !== 'PGRST116') {
-    console.error('Error fetching membership:', membershipError);
+    // Non-fatal: user simply has no membership record yet
   }
 
   if (membership && membership.organizations) {
-    const org = membership.organizations as any;
+    const org = membership.organizations as unknown as OrgRelation;
     return {
       id: org.id,
       name: org.name,
@@ -201,10 +218,9 @@ const fetchSubmissions = async (supabase: SupabaseClient, orgProfile: Organizati
     // Create a lookup map for profiles by their ID for efficient mapping.
     const profilesById = new Map<string, OrgProfileFromDB>(allOrgProfiles.map(p => [p.id, p]));
 
-    return submissionsData.map((sub: any) => {
+    return (submissionsData as SubmissionRow[]).map((sub: SubmissionRow) => {
         const submissionProfile = profilesById.get(sub.organization_id);
         if (!submissionProfile) {
-            console.warn(`Could not find profile for submission with org ID: ${sub.organization_id}`);
             return null;
         }
 
@@ -212,21 +228,21 @@ const fetchSubmissions = async (supabase: SupabaseClient, orgProfile: Organizati
         
         return {
             submissionId: sub.id, 
-            submissionDate: sub.submission_date, 
+            submissionDate: sub.submitted_at,
             organizationName: orgDisplayName,
             organizationType: submissionProfile.type, 
             organizationSector: submissionProfile.sector, 
             organizationLocation: { atoll: submissionProfile.atoll, island: submissionProfile.island },
-            trainingRequirements: (sub.training_requirements || []).map((req: any) => ({
-                id: req.id, mainField: req.main_field, narrowField: req.narrow_field, detailedField: req.detailed_field,
-                specialization: req.specialization, trainingType: req.training_type,
-                qualificationLevel: req.qualification_level, targetGroup: req.target_group,
+            trainingRequirements: (sub.training_requirements || []).map((req: TrainingReqRow) => ({
+                id: req.id, mainField: req.main_field, narrowField: req.narrow_field ?? '', detailedField: req.detailed_field,
+                specialization: req.specialization ?? '', trainingType: req.training_type as TrainingType | null,
+                qualificationLevel: req.qualification_level ?? '', targetGroup: req.target_group,
                 traineeCount: req.trainee_count, preferredYears: req.preferred_years,
             })),
             justification: sub.justification, contactName: sub.contact_name,
             contactEmail: sub.contact_email, contactPhone: sub.contact_phone,
         };
-    }).filter((s): s is FormData => s !== null); // Filter out nulls and satisfy TypeScript
+    }).filter(s => s !== null) as FormData[];
 };
 
 const LoadingScreen = () => (
@@ -286,7 +302,6 @@ const App: React.FC = () => {
   useEffect(() => {
       const error = publicError || profileError || submissionsError;
       if (error) {
-          console.error("Data fetching error:", error);
           addNotification({
             type: 'error',
             title: 'Data Load Error',
@@ -306,12 +321,11 @@ const App: React.FC = () => {
       });
       setVerificationData({ name, email });
       navigate('/verify-otp');
-    } catch (error: any) {
-      console.error("OTP sign-in error:", error);
+    } catch (error: unknown) {
       addNotification({
         type: 'error',
         title: 'OTP Error',
-        message: error.message || "Failed to send verification code. Please try again.",
+        message: error instanceof Error ? error.message : "Failed to send verification code. Please try again.",
       });
     }
   };
@@ -323,12 +337,11 @@ const App: React.FC = () => {
        if (error) throw error;
        setVerificationData(null);
        return true;
-     } catch(error: any) {
-       console.error("OTP verification error:", error);
+     } catch(error: unknown) {
        addNotification({
         type: 'error',
         title: 'Verification Failed',
-        message: error.message || "Invalid OTP or it has expired. Please try again.",
+        message: error instanceof Error ? error.message : "Invalid OTP or it has expired. Please try again.",
        });
        return false;
      }
@@ -366,12 +379,11 @@ const App: React.FC = () => {
         message: "Your organization's profile has been successfully created.",
       });
       navigate('/dashboard');
-    } catch (error: any) {
-      console.error("Failed to save organization profile:", error);
+    } catch (error: unknown) {
       addNotification({
         type: 'error',
         title: 'Registration Failed',
-        message: error.message || "Failed to save your organization's profile. Please try again.",
+        message: error instanceof Error ? error.message : "Failed to save your organization's profile. Please try again.",
       });
     }
   };
@@ -461,12 +473,11 @@ const App: React.FC = () => {
             message: 'Your training needs have been successfully submitted.',
         });
         navigate('/dashboard/success');
-    } catch (error: any) {
-        console.error("Failed to save new submission:", error);
+    } catch (error: unknown) {
         addNotification({
             type: 'error',
             title: 'Submission Failed',
-            message: error.message || "There was a problem saving your submission. Please try again.",
+            message: error instanceof Error ? error.message : "There was a problem saving your submission. Please try again.",
         });
     }
   };
