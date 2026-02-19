@@ -26,7 +26,7 @@ type SpecializationRow = { name: string; detailed_field_name: string };
 type DirectoryRow = { id: string; name: string; type: string; sector: string; atoll: string; island: string; official_email_domains: string[] | null };
 type CycleRow = { id: string; name: string; description: string | null; start_date: string; end_date: string; associated_training_years: number[] };
 type OrgRelation = { id: string; name: string; sub_office_name: string | null; type: string; sector: string; atoll: string; island: string };
-type TrainingReqRow = { id: string; main_field: string; narrow_field: string | null; detailed_field: string; specialization: string | null; occupation: string | null; training_type: string | null; qualification_level: string | null; target_group: string; trainee_count: number; preferred_years: string[] };
+type TrainingReqRow = { id: string; main_field: string; narrow_field: string | null; detailed_field: string; specialization: string | null; occupation: string | null; training_type: string | null; qualification_level: string | null; target_group: string; trainee_count: number; preferred_years: string[]; status: string | null };
 type SubmissionRow = { id: string; organization_id: string; submitted_at: string | null; justification: string | null; contact_name: string; contact_email: string; contact_phone: string; training_requirements: TrainingReqRow[] };
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -238,6 +238,7 @@ const fetchSubmissions = async (supabase: SupabaseClient, orgProfile: Organizati
                 specialization: req.specialization ?? '', occupation: req.occupation ?? '',
                 qualificationLevel: req.qualification_level ?? '', targetGroup: req.target_group,
                 traineeCount: req.trainee_count, preferredYears: req.preferred_years,
+                status: req.status ?? 'submitted',
             })),
             justification: sub.justification, contactName: sub.contact_name,
             contactEmail: sub.contact_email, contactPhone: sub.contact_phone,
@@ -465,6 +466,27 @@ const App: React.FC = () => {
                 await supabase.from('submissions').delete().eq('id', newSubmission.id);
                 throw reqError;
             }
+
+            // Fire-and-forget confirmation email
+            const orgDisplayName = organizationProfile.subOfficeName
+                ? `${organizationProfile.name} - ${organizationProfile.subOfficeName}`
+                : organizationProfile.name;
+            supabase.functions.invoke('send-submission-confirmation', {
+                body: {
+                    to: submissionDetails.contactEmail,
+                    orgName: orgDisplayName,
+                    submissionId: newSubmission.id,
+                    cycleName: activeCycle.name,
+                    contactName: submissionDetails.contactName,
+                    requirements: trainingRequirements.map(r => ({
+                        specialization: r.specialization,
+                        detailedField: r.detailedField,
+                        targetGroup: r.targetGroup,
+                        traineeCount: r.traineeCount,
+                        preferredYears: r.preferredYears,
+                    })),
+                }
+            }).catch(() => {});
         }
         await queryClient.invalidateQueries({ queryKey: ['submissions', organizationProfile.id] });
         await queryClient.invalidateQueries({ queryKey: ['publicData'] });

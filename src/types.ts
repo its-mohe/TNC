@@ -27,6 +27,7 @@ export interface TrainingRequirement {
   targetGroup: string;
   traineeCount: number;
   preferredYears: string[];
+  status?: string;
 }
 
 export interface FormData {

@@ -26,6 +26,22 @@ interface DashboardProps {
 
 const ITEMS_PER_PAGE = 5;
 
+const STATUS_STYLES: Record<string, { bg: string; text: string; label: string }> = {
+    submitted:  { bg: 'bg-slate-100 dark:bg-slate-700',    text: 'text-slate-600 dark:text-slate-300',   label: 'Submitted' },
+    reviewed:   { bg: 'bg-blue-100 dark:bg-blue-500/20',   text: 'text-blue-700 dark:text-blue-300',     label: 'Reviewed' },
+    matched:    { bg: 'bg-amber-100 dark:bg-amber-500/20', text: 'text-amber-700 dark:text-amber-300',   label: 'Matched' },
+    fulfilled:  { bg: 'bg-green-100 dark:bg-green-500/20', text: 'text-green-700 dark:text-green-300',   label: 'Fulfilled' },
+};
+
+const StatusBadge: React.FC<{ status?: string }> = ({ status = 'submitted' }) => {
+    const style = STATUS_STYLES[status] ?? STATUS_STYLES.submitted;
+    return (
+        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${style.bg} ${style.text}`}>
+            {style.label}
+        </span>
+    );
+};
+
 const DetailItem: React.FC<{ label: string; value: React.ReactNode; isSubtle?: boolean }> = ({ label, value, isSubtle = false }) => (
     <div className={`px-4 py-4 sm:px-6 sm:grid sm:grid-cols-3 sm:gap-4 ${isSubtle ? '' : 'even:bg-slate-50 dark:even:bg-slate-700/50'}`}>
         <dt className="text-sm font-medium text-slate-500 dark:text-slate-400">{label}</dt>
@@ -42,8 +58,9 @@ const SubmissionDetail: React.FC<{ submission: FormData, id: string }> = ({ subm
             <div className="mt-4 space-y-4">
             {submission.trainingRequirements.map((req, index) => (
                 <div key={req.id} className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden bg-white dark:bg-slate-800">
-                    <div className="p-4 bg-white dark:bg-slate-800">
+                    <div className="p-4 bg-white dark:bg-slate-800 flex items-center justify-between gap-2">
                       <h5 className="font-semibold text-slate-800 dark:text-slate-100">Requirement #{index + 1}: <span className="text-indigo-600 dark:text-indigo-400">{req.detailedField}</span></h5>
+                      <StatusBadge status={req.status} />
                     </div>
                     <dl className="border-t border-slate-200 dark:border-slate-700 divide-y divide-slate-200 dark:divide-slate-700">
                         <DetailItem label="Specialization" value={req.specialization} />
