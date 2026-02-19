@@ -15,6 +15,7 @@ const LoginScreen = React.lazy(() => import('./components/LoginScreen'));
 const OrganizationRegistration = React.lazy(() => import('./components/Step1Organization'));
 const LandingPage = React.lazy(() => import('./components/LandingPage'));
 const OtpVerification = React.lazy(() => import('./components/OtpVerification'));
+const VerificationStatus = React.lazy(() => import('./components/VerificationStatus'));
 
 // --- DB row types (shapes returned by Supabase queries) ---
 type NameRow = { name: string };
@@ -25,7 +26,7 @@ type DetailedFieldRow = { name: string; narrow_field: string };
 type SpecializationRow = { name: string; detailed_field_name: string };
 type DirectoryRow = { id: string; name: string; type: string; sector: string; atoll: string; island: string; official_email_domains: string[] | null };
 type CycleRow = { id: string; name: string; description: string | null; start_date: string; end_date: string; associated_training_years: number[] };
-type OrgRelation = { id: string; name: string; sub_office_name: string | null; type: string; sector: string; atoll: string; island: string };
+type OrgRelation = { id: string; name: string; sub_office_name: string | null; type: string; sector: string; atoll: string; island: string; verification_status: string | null; rejection_reason: string | null };
 type TrainingReqRow = { id: string; main_field: string; narrow_field: string | null; detailed_field: string; specialization: string | null; occupation: string | null; training_type: string | null; qualification_level: string | null; target_group: string; trainee_count: number; preferred_years: string[]; status: string | null };
 type SubmissionRow = { id: string; organization_id: string; submitted_at: string | null; justification: string | null; contact_name: string; contact_email: string; contact_phone: string; training_requirements: TrainingReqRow[] };
 
@@ -160,7 +161,7 @@ const fetchOrganizationProfile = async (
     .select(`
       organization_id,
       organizations (
-        id, name, sub_office_name, type, sector, atoll, island
+        id, name, sub_office_name, type, sector, atoll, island, verification_status, rejection_reason
       )
     `)
     .eq('user_id', currentUser.id)
@@ -179,7 +180,9 @@ const fetchOrganizationProfile = async (
       subOfficeName: org.sub_office_name,
       type: org.type,
       sector: org.sector,
-      location: { atoll: org.atoll, island: org.island }
+      location: { atoll: org.atoll, island: org.island },
+      verificationStatus: (org.verification_status as OrganizationProfile['verificationStatus']) ?? undefined,
+      rejectionReason: org.rejection_reason ?? undefined,
     };
   }
   
@@ -361,6 +364,8 @@ const App: React.FC = () => {
         sector: profileData.sector,
         atoll: profileData.location.atoll,
         island: profileData.location.island,
+        verification_status: 'pending_verification',
+        source: 'self_registered',
       };
 
       const { error } = await supabase
@@ -376,8 +381,8 @@ const App: React.FC = () => {
       await queryClient.invalidateQueries({ queryKey: ['organizationProfile', user?.email] });
       addNotification({
         type: 'success',
-        title: 'Profile Registered',
-        message: "Your organization's profile has been successfully created.",
+        title: 'Registration Submitted',
+        message: "Your organization has been registered and is pending review by the Ministry.",
       });
       navigate('/dashboard');
     } catch (error: unknown) {
@@ -511,6 +516,20 @@ const App: React.FC = () => {
       return <LoadingScreen />;
     }
     if (!organizationProfile) return <Navigate to="/register" replace />;
+    if (organizationProfile.verificationStatus === 'pending_verification') {
+      return (
+        <Suspense fallback={<LoadingScreen />}>
+          <VerificationStatus status="pending" orgName={organizationProfile.name} onLogout={handleLogout} />
+        </Suspense>
+      );
+    }
+    if (organizationProfile.verificationStatus === 'rejected') {
+      return (
+        <Suspense fallback={<LoadingScreen />}>
+          <VerificationStatus status="rejected" orgName={organizationProfile.name} reason={organizationProfile.rejectionReason} onLogout={handleLogout} />
+        </Suspense>
+      );
+    }
     return (
         <Suspense fallback={<LoadingScreen />}>
             <Outlet />

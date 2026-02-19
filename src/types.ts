@@ -51,6 +51,8 @@ export interface OrganizationProfile {
   type: string;
   sector: string;
   location: Location;
+  verificationStatus?: 'pending_verification' | 'verified' | 'rejected';
+  rejectionReason?: string;
 }
 
 export interface DirectoryOrg {
