@@ -136,7 +136,7 @@ describe('getInitialSubmissionData', () => {
     expect(req.narrowField).toBe('');
     expect(req.detailedField).toBe('');
     expect(req.specialization).toBe('');
-    expect(req.trainingType).toBeNull();
+    expect(req.occupation).toBe('');
     expect(req.qualificationLevel).toBe('');
     expect(req.targetGroup).toBe('');
     expect(req.traineeCount).toBe(1);

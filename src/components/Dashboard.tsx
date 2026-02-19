@@ -2,7 +2,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { FormData, OrganizationProfile, TrainingType, TNRCycle } from '../types';
+import { FormData, OrganizationProfile, TNRCycle } from '../types';
 import { getSubmissionStatus } from '../constants';
 import PlusIcon from './icons/PlusIcon';
 import ChevronRightIcon from './icons/ChevronRightIcon';
@@ -46,12 +46,12 @@ const SubmissionDetail: React.FC<{ submission: FormData, id: string }> = ({ subm
                       <h5 className="font-semibold text-slate-800 dark:text-slate-100">Requirement #{index + 1}: <span className="text-indigo-600 dark:text-indigo-400">{req.detailedField}</span></h5>
                     </div>
                     <dl className="border-t border-slate-200 dark:border-slate-700 divide-y divide-slate-200 dark:divide-slate-700">
+                        <DetailItem label="Specialization" value={req.specialization} />
+                        <DetailItem label="Occupation" value={req.occupation} />
                         <DetailItem label="Main Field" value={req.mainField} />
                         <DetailItem label="Narrow Field" value={req.narrowField} />
                         <DetailItem label="Detailed Field" value={req.detailedField} />
-                        <DetailItem label="Specialization" value={req.specialization} />
-                        <DetailItem label="Training Type" value={req.trainingType} />
-                        {req.trainingType === TrainingType.MNQF && <DetailItem label="Qualification Level" value={req.qualificationLevel} />}
+                        <DetailItem label="Qualification Level" value={req.qualificationLevel} />
                         <DetailItem label="Target Group" value={req.targetGroup} />
                         <DetailItem label="Number of Trainees" value={req.traineeCount} />
                         <DetailItem label="Preferred Years" value={req.preferredYears.join(', ')} />

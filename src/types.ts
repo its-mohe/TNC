@@ -5,6 +5,7 @@ export interface User {
   provider: 'google' | 'microsoft';
 }
 
+// Kept for DB read compatibility in App.tsx
 export enum TrainingType {
   MNQF = 'MNQF',
   SHORT_TERM = 'Short Term',
@@ -21,7 +22,7 @@ export interface TrainingRequirement {
   narrowField: string;
   detailedField: string;
   specialization: string;
-  trainingType: TrainingType | null;
+  occupation: string;
   qualificationLevel?: string;
   targetGroup: string;
   traineeCount: number;

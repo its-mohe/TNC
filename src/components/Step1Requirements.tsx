@@ -50,7 +50,7 @@ const Step1Requirements: React.FC<Step1Props> = ({
       narrowField: '',
       detailedField: '',
       specialization: '',
-      trainingType: null,
+      occupation: '',
       qualificationLevel: '',
       targetGroup: '',
       traineeCount: 1,

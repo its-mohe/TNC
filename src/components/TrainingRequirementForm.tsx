@@ -1,7 +1,7 @@
 import React, { useMemo, useId, useState, useRef, useEffect, useCallback } from 'react';
 import { useFormContext, Controller } from 'react-hook-form';
 import { get, FieldErrors } from 'react-hook-form';
-import { TrainingRequirement, TrainingType, FormData as AppFormData } from '../types';
+import { TrainingRequirement, FormData as AppFormData } from '../types';
 import TrashIcon from './icons/TrashIcon';
 import ChevronDownIcon from './icons/ChevronDownIcon';
 import Tooltip from './Tooltip';
@@ -46,13 +46,6 @@ const TrainingRequirementForm: React.FC<Props> = ({
   const specializationWrapperRef = useRef<HTMLDivElement>(null);
   
   const requirement = watch(`trainingRequirements.${index}`);
-
-  const handleTrainingTypeChange = (type: TrainingType) => {
-    setValue(`trainingRequirements.${index}.trainingType`, type, { shouldValidate: true });
-    if (type === TrainingType.SHORT_TERM) {
-      setValue(`trainingRequirements.${index}.qualificationLevel`, '', { shouldValidate: true });
-    }
-  };
 
   // --- Filtering Logic ---
 
@@ -246,9 +239,9 @@ const TrainingRequirementForm: React.FC<Props> = ({
       {isOpen && (
         <div id={`requirement-content-${baseId}`} className="p-6 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-6">
-              
+
               {/* 1. Specialization */}
-              <div ref={specializationWrapperRef} className="md:col-span-2">
+              <div ref={specializationWrapperRef}>
                 <div className="flex items-center">
                     <label htmlFor={`specialization-${baseId}`} className="text-sm font-medium text-slate-700 dark:text-slate-300">Specialization / Specific Skill<span className="text-red-500 ml-1">*</span></label>
                     <Tooltip text="Search for a specific skill (e.g., 'React JS'). Selecting a known specialization will auto-fill other fields." />
@@ -302,7 +295,72 @@ const TrainingRequirementForm: React.FC<Props> = ({
                 {getFieldError('specialization') && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{getFieldError('specialization').message}</p>}
               </div>
 
-              {/* 2. Detailed Training Field */}
+              {/* 2. Occupation */}
+              <div>
+                <label htmlFor={`occupation-${baseId}`} className="block text-sm font-medium text-slate-700 dark:text-slate-300">Occupation</label>
+                <div className="relative mt-1">
+                    <input
+                      type="text"
+                      id={`occupation-${baseId}`}
+                      {...register(`trainingRequirements.${index}.occupation`)}
+                      className={`${formInputStyles} border-slate-300 dark:border-slate-600`}
+                      placeholder="e.g. Software Engineer"
+                      autoComplete="off"
+                    />
+                </div>
+              </div>
+
+              {/* 3. Main Training Field */}
+              <div className="md:col-span-2">
+                <div className="flex items-center">
+                    <label htmlFor={`mainField-${baseId}`} className="text-sm font-medium text-slate-700 dark:text-slate-300">Main Training Field (Broad Field)<span className="text-red-500 ml-1">*</span></label>
+                    <Tooltip text="The broad category. Auto-filled based on the Narrow Field." />
+                </div>
+                 <div className="relative mt-1">
+                    <select
+                      id={`mainField-${baseId}`}
+                      {...register(`trainingRequirements.${index}.mainField`, { required: "Main training field is required." })}
+                      onChange={handleMainFieldChange}
+                      className={`${formInputStyles} ${getBorderClass('mainField')} ${getFieldError('mainField') ? 'pr-10' : ''}`}
+                    >
+                      <option value="">Select a field</option>
+                      {mainTrainingFields.map(field => <option key={field} value={field}>{field}</option>)}
+                    </select>
+                    {getFieldError('mainField') && (
+                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                            <ExclamationCircleIcon className="h-5 w-5 text-red-500" aria-hidden="true" />
+                        </div>
+                    )}
+                </div>
+                {getFieldError('mainField') && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{getFieldError('mainField').message}</p>}
+              </div>
+
+              {/* 4. Narrow Training Field */}
+              <div>
+                <div className="flex items-center">
+                    <label htmlFor={`narrowField-${baseId}`} className="text-sm font-medium text-slate-700 dark:text-slate-300">Narrow Field<span className="text-red-500 ml-1">*</span></label>
+                    <Tooltip text="The sub-category under the main field. Auto-filled based on the Detailed Field." />
+                </div>
+                 <div className="relative mt-1">
+                    <select
+                      id={`narrowField-${baseId}`}
+                      {...register(`trainingRequirements.${index}.narrowField`, { required: "Narrow field is required." })}
+                      onChange={handleNarrowFieldChange}
+                      className={`${formInputStyles} ${getBorderClass('narrowField')} ${getFieldError('narrowField') ? 'pr-10' : ''}`}
+                    >
+                      <option value="">Select a field</option>
+                      {filteredNarrowFields.map(field => <option key={field.name} value={field.name}>{field.name}</option>)}
+                    </select>
+                    {getFieldError('narrowField') && (
+                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                            <ExclamationCircleIcon className="h-5 w-5 text-red-500" aria-hidden="true" />
+                        </div>
+                    )}
+                </div>
+                {getFieldError('narrowField') && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{getFieldError('narrowField').message}</p>}
+              </div>
+
+              {/* 5. Detailed Training Field */}
               <div ref={detailedFieldWrapperRef}>
                 <div className="flex items-center">
                     <label htmlFor={`detailedField-${baseId}`} className="text-sm font-medium text-slate-700 dark:text-slate-300">Detailed Training Field<span className="text-red-500 ml-1">*</span></label>
@@ -355,122 +413,22 @@ const TrainingRequirementForm: React.FC<Props> = ({
                 </div>
                 {getFieldError('detailedField') && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{getFieldError('detailedField').message}</p>}
               </div>
-              
-              {/* 3. Narrow Training Field */}
-              <div>
-                <div className="flex items-center">
-                    <label htmlFor={`narrowField-${baseId}`} className="text-sm font-medium text-slate-700 dark:text-slate-300">Narrow Field<span className="text-red-500 ml-1">*</span></label>
-                    <Tooltip text="The sub-category under the main field. Auto-filled based on the Detailed Field." />
-                </div>
-                 <div className="relative mt-1">
-                    <select
-                      id={`narrowField-${baseId}`}
-                      {...register(`trainingRequirements.${index}.narrowField`, { required: "Narrow field is required." })}
-                      onChange={handleNarrowFieldChange}
-                      className={`${formInputStyles} ${getBorderClass('narrowField')} ${getFieldError('narrowField') ? 'pr-10' : ''}`}
-                    >
-                      <option value="">Select a field</option>
-                      {filteredNarrowFields.map(field => <option key={field.name} value={field.name}>{field.name}</option>)}
-                    </select>
-                    {getFieldError('narrowField') && (
-                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                            <ExclamationCircleIcon className="h-5 w-5 text-red-500" aria-hidden="true" />
-                        </div>
-                    )}
-                </div>
-                {getFieldError('narrowField') && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{getFieldError('narrowField').message}</p>}
-              </div>
 
-              {/* 4. Main Training Field */}
+              {/* 6. Qualification Level (always visible, optional) */}
               <div className="md:col-span-2">
-                <div className="flex items-center">
-                    <label htmlFor={`mainField-${baseId}`} className="text-sm font-medium text-slate-700 dark:text-slate-300">Main Training Field (Broad Field)<span className="text-red-500 ml-1">*</span></label>
-                    <Tooltip text="The broad category. Auto-filled based on the Narrow Field." />
+                <label htmlFor={`qualificationLevel-${baseId}`} className="block text-sm font-medium text-slate-700 dark:text-slate-300">Qualification Level</label>
+                <div className="relative mt-1">
+                  <select
+                      id={`qualificationLevel-${baseId}`}
+                      {...register(`trainingRequirements.${index}.qualificationLevel`)}
+                      className={`${formInputStyles} border-slate-300 dark:border-slate-600`}
+                  >
+                      <option value="">Select a level (optional)</option>
+                      {qualificationLevels.map(level => <option key={level} value={level}>{level}</option>)}
+                  </select>
                 </div>
-                 <div className="relative mt-1">
-                    <select
-                      id={`mainField-${baseId}`}
-                      {...register(`trainingRequirements.${index}.mainField`, { required: "Main training field is required." })}
-                      onChange={handleMainFieldChange}
-                      className={`${formInputStyles} ${getBorderClass('mainField')} ${getFieldError('mainField') ? 'pr-10' : ''}`}
-                    >
-                      <option value="">Select a field</option>
-                      {mainTrainingFields.map(field => <option key={field} value={field}>{field}</option>)}
-                    </select>
-                    {getFieldError('mainField') && (
-                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                            <ExclamationCircleIcon className="h-5 w-5 text-red-500" aria-hidden="true" />
-                        </div>
-                    )}
-                </div>
-                {getFieldError('mainField') && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{getFieldError('mainField').message}</p>}
               </div>
 
-              {/* Training Type */}
-              <Controller
-                name={`trainingRequirements.${index}.trainingType`}
-                control={control}
-                rules={{ required: "Training type must be selected."}}
-                render={({ field, fieldState }) => (
-                  <div className={`md:col-span-2 rounded-lg`}>
-                      <div className="flex items-center">
-                        <label id={`trainingType-label-${baseId}`} className="text-sm font-medium text-slate-700 dark:text-slate-300">Training Type<span className="text-red-500 ml-1">*</span></label>
-                        {fieldState.error && <ExclamationCircleIcon className="h-5 w-5 text-red-500 ml-2" aria-hidden="true" />}
-                        <Tooltip text="Specify if the training leads to a formal MNQF qualification or is a non-accredited short course." />
-                      </div>
-                      <div role="radiogroup" aria-labelledby={`trainingType-label-${baseId}`}
-                        className={`mt-2 grid grid-cols-1 sm:grid-cols-2 gap-3 p-1 rounded-lg ${fieldState.error ? 'ring-2 ring-red-400' : ''}`}>
-                        <button
-                          type="button"
-                          role="radio"
-                          aria-checked={field.value === TrainingType.MNQF}
-                          onClick={() => handleTrainingTypeChange(TrainingType.MNQF)}
-                          className={`px-4 py-3 text-sm font-medium rounded-lg border text-left transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-indigo-500 ${field.value === TrainingType.MNQF ? 'bg-indigo-600 text-white border-indigo-700 shadow-sm' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
-                        >
-                          <span className="block font-semibold">MNQF</span>
-                          <span className={`block text-xs ${field.value === TrainingType.MNQF ? 'text-indigo-200' : 'text-slate-500 dark:text-slate-400'}`}>Maldives National Qualifications Framework</span>
-                        </button>
-                        <button
-                          type="button"
-                          role="radio"
-                          aria-checked={field.value === TrainingType.SHORT_TERM}
-                          onClick={() => handleTrainingTypeChange(TrainingType.SHORT_TERM)}
-                          className={`px-4 py-3 text-sm font-medium rounded-lg border text-left transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-indigo-500 ${field.value === TrainingType.SHORT_TERM ? 'bg-indigo-600 text-white border-indigo-700 shadow-sm' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
-                        >
-                          <span className="block font-semibold">Short Term</span>
-                          <span className={`block text-xs ${field.value === TrainingType.SHORT_TERM ? 'text-indigo-200' : 'text-slate-500 dark:text-slate-400'}`}>Non-accredited short courses</span>
-                        </button>
-                      </div>
-                    {fieldState.error && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{fieldState.error.message}</p>}
-                  </div>
-                )}
-              />
-              
-              {/* Qualification Level (Conditional) */}
-              {requirement.trainingType === TrainingType.MNQF && (
-                <div className="md:col-span-2">
-                  <label htmlFor={`qualificationLevel-${baseId}`} className="block text-sm font-medium text-slate-700 dark:text-slate-300">Qualification Level<span className="text-red-500 ml-1">*</span></label>
-                  <div className="relative mt-1">
-                    <select
-                        id={`qualificationLevel-${baseId}`}
-                        {...register(`trainingRequirements.${index}.qualificationLevel`, {
-                            validate: value => (requirement.trainingType === TrainingType.MNQF && !!value) || "Qualification level is required for MNQF type."
-                        })}
-                        className={`${formInputStyles} ${getBorderClass('qualificationLevel')} ${getFieldError('qualificationLevel') ? 'pr-10' : ''}`}
-                    >
-                        <option value="">Select a level</option>
-                        {qualificationLevels.map(level => <option key={level} value={level}>{level}</option>)}
-                    </select>
-                    {getFieldError('qualificationLevel') && (
-                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                            <ExclamationCircleIcon className="h-5 w-5 text-red-500" aria-hidden="true" />
-                        </div>
-                    )}
-                  </div>
-                  {getFieldError('qualificationLevel') && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{getFieldError('qualificationLevel').message}</p>}
-                </div>
-              )}
-              
               {/* Target Group */}
               <div>
                 <div className="flex items-center">

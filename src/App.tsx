@@ -1,7 +1,7 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { Routes, Route, useNavigate, Navigate, Outlet } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FormData, OrganizationProfile, User, DirectoryOrg, TNRCycle, TrainingType } from './types';
+import { FormData, OrganizationProfile, User, DirectoryOrg, TNRCycle } from './types';
 import { getInitialSubmissionData } from './constants';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { useNotification } from './components/notifications/NotificationContext';
@@ -26,7 +26,7 @@ type SpecializationRow = { name: string; detailed_field_name: string };
 type DirectoryRow = { id: string; name: string; type: string; sector: string; atoll: string; island: string; official_email_domains: string[] | null };
 type CycleRow = { id: string; name: string; description: string | null; start_date: string; end_date: string; associated_training_years: number[] };
 type OrgRelation = { id: string; name: string; sub_office_name: string | null; type: string; sector: string; atoll: string; island: string };
-type TrainingReqRow = { id: string; main_field: string; narrow_field: string | null; detailed_field: string; specialization: string | null; training_type: string | null; qualification_level: string | null; target_group: string; trainee_count: number; preferred_years: string[] };
+type TrainingReqRow = { id: string; main_field: string; narrow_field: string | null; detailed_field: string; specialization: string | null; occupation: string | null; training_type: string | null; qualification_level: string | null; target_group: string; trainee_count: number; preferred_years: string[] };
 type SubmissionRow = { id: string; organization_id: string; submitted_at: string | null; justification: string | null; contact_name: string; contact_email: string; contact_phone: string; training_requirements: TrainingReqRow[] };
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -235,7 +235,7 @@ const fetchSubmissions = async (supabase: SupabaseClient, orgProfile: Organizati
             organizationLocation: { atoll: submissionProfile.atoll, island: submissionProfile.island },
             trainingRequirements: (sub.training_requirements || []).map((req: TrainingReqRow) => ({
                 id: req.id, mainField: req.main_field, narrowField: req.narrow_field ?? '', detailedField: req.detailed_field,
-                specialization: req.specialization ?? '', trainingType: req.training_type as TrainingType | null,
+                specialization: req.specialization ?? '', occupation: req.occupation ?? '',
                 qualificationLevel: req.qualification_level ?? '', targetGroup: req.target_group,
                 traineeCount: req.trainee_count, preferredYears: req.preferred_years,
             })),
@@ -450,11 +450,12 @@ const App: React.FC = () => {
             }
 
             const requirementsToInsert = trainingRequirements.map(req => ({ 
-                submission_id: newSubmission.id, 
-                main_field: req.mainField, 
+                submission_id: newSubmission.id,
+                main_field: req.mainField,
                 narrow_field: req.narrowField,
                 detailed_field: req.detailedField,
-                specialization: req.specialization, training_type: req.trainingType,
+                specialization: req.specialization,
+                occupation: req.occupation,
                 qualification_level: req.qualificationLevel, target_group: req.targetGroup,
                 trainee_count: req.traineeCount,
                 preferred_years: req.preferredYears

@@ -1,5 +1,5 @@
 
-import { FormData, TrainingType, TNRCycle } from './types';
+import { FormData, TNRCycle } from './types';
 
 export const getInitialSubmissionData = (): Omit<FormData, 'organizationName' | 'organizationType' | 'organizationSector' | 'organizationLocation'> => ({
   trainingRequirements: [
@@ -9,7 +9,7 @@ export const getInitialSubmissionData = (): Omit<FormData, 'organizationName' | 
       narrowField: '',
       detailedField: '',
       specialization: '',
-      trainingType: null,
+      occupation: '',
       qualificationLevel: '',
       targetGroup: '',
       traineeCount: 1,
