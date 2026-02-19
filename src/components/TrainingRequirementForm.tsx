@@ -91,23 +91,25 @@ const TrainingRequirementForm: React.FC<Props> = ({
     return !specializations.some(s => s.name.toLowerCase() === trimmedInput.toLowerCase());
   }, [specializations, requirement.specialization]);
 
+  // True when the typed specialization exactly matches a known entry
+  const isKnownSpecialization = !isNewSpecialization && (requirement.specialization || '').trim() !== '';
+
   // --- Selection Handlers ---
 
   const selectSpecialization = (spec: { name: string; detailedFieldName: string }) => {
     setValue(`trainingRequirements.${index}.specialization`, spec.name, { shouldValidate: true });
-    
-    // Auto-fill Logic
+
+    // Auto-fill hierarchy — set mainField FIRST so filteredNarrowFields is up-to-date
     if (spec.detailedFieldName) {
-        setValue(`trainingRequirements.${index}.detailedField`, spec.detailedFieldName, { shouldValidate: true });
-        // Find hierarchy
         const detailed = detailedTrainingFields.find(f => f.name === spec.detailedFieldName);
-        if (detailed && detailed.narrowField) {
-            setValue(`trainingRequirements.${index}.narrowField`, detailed.narrowField, { shouldValidate: true });
+        if (detailed?.narrowField) {
             const narrow = narrowTrainingFields.find(n => n.name === detailed.narrowField);
-            if (narrow && narrow.mainField) {
+            if (narrow?.mainField) {
                 setValue(`trainingRequirements.${index}.mainField`, narrow.mainField, { shouldValidate: true });
             }
+            setValue(`trainingRequirements.${index}.narrowField`, detailed.narrowField, { shouldValidate: true });
         }
+        setValue(`trainingRequirements.${index}.detailedField`, spec.detailedFieldName, { shouldValidate: true });
     }
     setIsSpecializationOpen(false);
   };
@@ -310,109 +312,123 @@ const TrainingRequirementForm: React.FC<Props> = ({
                 </div>
               </div>
 
-              {/* 3. Main Training Field */}
-              <div className="md:col-span-2">
-                <div className="flex items-center">
-                    <label htmlFor={`mainField-${baseId}`} className="text-sm font-medium text-slate-700 dark:text-slate-300">Main Training Field (Broad Field)<span className="text-red-500 ml-1">*</span></label>
-                    <Tooltip text="The broad category. Auto-filled based on the Narrow Field." />
+              {/* 3–5. Training Field Hierarchy — collapsed for known specs, expanded for new */}
+              {isKnownSpecialization ? (
+                <div className="md:col-span-2 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 px-4 py-3">
+                  <p className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wide mb-1.5">Training Field (auto-filled)</p>
+                  <p className="text-sm text-slate-700 dark:text-slate-300">
+                    <span className="font-medium">{requirement.mainField}</span>
+                    {requirement.narrowField && <> <span className="text-slate-400 mx-1">›</span> <span className="font-medium">{requirement.narrowField}</span></>}
+                    {requirement.detailedField && <> <span className="text-slate-400 mx-1">›</span> <span className="font-medium">{requirement.detailedField}</span></>}
+                  </p>
                 </div>
-                 <div className="relative mt-1">
-                    <select
-                      id={`mainField-${baseId}`}
-                      {...register(`trainingRequirements.${index}.mainField`, { required: "Main training field is required." })}
-                      onChange={handleMainFieldChange}
-                      className={`${formInputStyles} ${getBorderClass('mainField')} ${getFieldError('mainField') ? 'pr-10' : ''}`}
-                    >
-                      <option value="">Select a field</option>
-                      {mainTrainingFields.map(field => <option key={field} value={field}>{field}</option>)}
-                    </select>
-                    {getFieldError('mainField') && (
-                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                            <ExclamationCircleIcon className="h-5 w-5 text-red-500" aria-hidden="true" />
-                        </div>
-                    )}
-                </div>
-                {getFieldError('mainField') && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{getFieldError('mainField').message}</p>}
-              </div>
+              ) : (
+                <>
+                  {/* 3. Main Training Field */}
+                  <div className="md:col-span-2">
+                    <div className="flex items-center">
+                        <label htmlFor={`mainField-${baseId}`} className="text-sm font-medium text-slate-700 dark:text-slate-300">Main Training Field (Broad Field)<span className="text-red-500 ml-1">*</span></label>
+                        <Tooltip text="The broad category. Auto-filled based on the Narrow Field." />
+                    </div>
+                    <div className="relative mt-1">
+                        <select
+                          id={`mainField-${baseId}`}
+                          {...register(`trainingRequirements.${index}.mainField`, { required: "Main training field is required." })}
+                          onChange={handleMainFieldChange}
+                          className={`${formInputStyles} ${getBorderClass('mainField')} ${getFieldError('mainField') ? 'pr-10' : ''}`}
+                        >
+                          <option value="">Select a field</option>
+                          {mainTrainingFields.map(field => <option key={field} value={field}>{field}</option>)}
+                        </select>
+                        {getFieldError('mainField') && (
+                            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                                <ExclamationCircleIcon className="h-5 w-5 text-red-500" aria-hidden="true" />
+                            </div>
+                        )}
+                    </div>
+                    {getFieldError('mainField') && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{getFieldError('mainField').message}</p>}
+                  </div>
 
-              {/* 4. Narrow Training Field */}
-              <div>
-                <div className="flex items-center">
-                    <label htmlFor={`narrowField-${baseId}`} className="text-sm font-medium text-slate-700 dark:text-slate-300">Narrow Field<span className="text-red-500 ml-1">*</span></label>
-                    <Tooltip text="The sub-category under the main field. Auto-filled based on the Detailed Field." />
-                </div>
-                 <div className="relative mt-1">
-                    <select
-                      id={`narrowField-${baseId}`}
-                      {...register(`trainingRequirements.${index}.narrowField`, { required: "Narrow field is required." })}
-                      onChange={handleNarrowFieldChange}
-                      className={`${formInputStyles} ${getBorderClass('narrowField')} ${getFieldError('narrowField') ? 'pr-10' : ''}`}
-                    >
-                      <option value="">Select a field</option>
-                      {filteredNarrowFields.map(field => <option key={field.name} value={field.name}>{field.name}</option>)}
-                    </select>
-                    {getFieldError('narrowField') && (
-                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                            <ExclamationCircleIcon className="h-5 w-5 text-red-500" aria-hidden="true" />
-                        </div>
-                    )}
-                </div>
-                {getFieldError('narrowField') && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{getFieldError('narrowField').message}</p>}
-              </div>
+                  {/* 4. Narrow Training Field */}
+                  <div>
+                    <div className="flex items-center">
+                        <label htmlFor={`narrowField-${baseId}`} className="text-sm font-medium text-slate-700 dark:text-slate-300">Narrow Field<span className="text-red-500 ml-1">*</span></label>
+                        <Tooltip text="The sub-category under the main field. Auto-filled based on the Detailed Field." />
+                    </div>
+                    <div className="relative mt-1">
+                        <select
+                          id={`narrowField-${baseId}`}
+                          {...register(`trainingRequirements.${index}.narrowField`, { required: "Narrow field is required." })}
+                          onChange={handleNarrowFieldChange}
+                          className={`${formInputStyles} ${getBorderClass('narrowField')} ${getFieldError('narrowField') ? 'pr-10' : ''}`}
+                        >
+                          <option value="">Select a field</option>
+                          {filteredNarrowFields.map(field => <option key={field.name} value={field.name}>{field.name}</option>)}
+                        </select>
+                        {getFieldError('narrowField') && (
+                            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                                <ExclamationCircleIcon className="h-5 w-5 text-red-500" aria-hidden="true" />
+                            </div>
+                        )}
+                    </div>
+                    {getFieldError('narrowField') && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{getFieldError('narrowField').message}</p>}
+                  </div>
 
-              {/* 5. Detailed Training Field */}
-              <div ref={detailedFieldWrapperRef}>
-                <div className="flex items-center">
-                    <label htmlFor={`detailedField-${baseId}`} className="text-sm font-medium text-slate-700 dark:text-slate-300">Detailed Training Field<span className="text-red-500 ml-1">*</span></label>
-                    <Tooltip text="The specific area within the narrow field, e.g., 'Cybersecurity'." />
-                </div>
-                <div className="relative mt-1">
-                    <input
-                      type="text"
-                      id={`detailedField-${baseId}`}
-                      {...register(`trainingRequirements.${index}.detailedField`, { required: "Detailed training field is required." })}
-                      onFocus={() => setIsDetailedFieldOpen(true)}
-                      className={`${formInputStyles} ${getBorderClass('detailedField')} ${getFieldError('detailedField') ? 'pr-10' : ''}`}
-                      placeholder="Select or type a field"
-                      autoComplete="off"
-                    />
-                    {getFieldError('detailedField') && (
-                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                            <ExclamationCircleIcon className="h-5 w-5 text-red-500" aria-hidden="true" />
-                        </div>
-                    )}
-                    {isDetailedFieldOpen && (
-                        <ul className="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-slate-800 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 dark:ring-slate-700 focus:outline-none sm:text-sm">
-                            {filteredDetailedFields.map(field => (
-                                <li
-                                    key={field.name}
-                                    onClick={() => selectDetailedField(field)}
-                                    role="option"
-                                    className="relative cursor-pointer select-none py-2 pl-3 pr-9 text-slate-900 dark:text-slate-100 hover:bg-indigo-600 hover:text-white dark:hover:bg-indigo-500"
-                                >
-                                    <span className="block truncate">{field.name}</span>
-                                </li>
-                            ))}
-                            {isNewDetailedField && (
-                                <li
-                                    onClick={selectNewDetailedField}
-                                    className="relative cursor-pointer select-none py-2 pl-3 pr-9 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-600 hover:text-white dark:hover:bg-indigo-500"
-                                >
-                                    <span className="block truncate font-medium">
-                                        Use new: "{requirement.detailedField}"
-                                    </span>
-                                </li>
-                            )}
-                             {!isNewDetailedField && filteredDetailedFields.length === 0 && (
-                                <li className="relative select-none py-2 pl-3 pr-9 text-slate-500 dark:text-slate-400 italic">
-                                    No matches found
-                                </li>
-                            )}
-                        </ul>
-                    )}
-                </div>
-                {getFieldError('detailedField') && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{getFieldError('detailedField').message}</p>}
-              </div>
+                  {/* 5. Detailed Training Field */}
+                  <div ref={detailedFieldWrapperRef}>
+                    <div className="flex items-center">
+                        <label htmlFor={`detailedField-${baseId}`} className="text-sm font-medium text-slate-700 dark:text-slate-300">Detailed Training Field<span className="text-red-500 ml-1">*</span></label>
+                        <Tooltip text="The specific area within the narrow field, e.g., 'Cybersecurity'." />
+                    </div>
+                    <div className="relative mt-1">
+                        <input
+                          type="text"
+                          id={`detailedField-${baseId}`}
+                          {...register(`trainingRequirements.${index}.detailedField`, { required: "Detailed training field is required." })}
+                          onFocus={() => setIsDetailedFieldOpen(true)}
+                          className={`${formInputStyles} ${getBorderClass('detailedField')} ${getFieldError('detailedField') ? 'pr-10' : ''}`}
+                          placeholder="Select or type a field"
+                          autoComplete="off"
+                        />
+                        {getFieldError('detailedField') && (
+                            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                                <ExclamationCircleIcon className="h-5 w-5 text-red-500" aria-hidden="true" />
+                            </div>
+                        )}
+                        {isDetailedFieldOpen && (
+                            <ul className="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-slate-800 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 dark:ring-slate-700 focus:outline-none sm:text-sm">
+                                {filteredDetailedFields.map(field => (
+                                    <li
+                                        key={field.name}
+                                        onClick={() => selectDetailedField(field)}
+                                        role="option"
+                                        className="relative cursor-pointer select-none py-2 pl-3 pr-9 text-slate-900 dark:text-slate-100 hover:bg-indigo-600 hover:text-white dark:hover:bg-indigo-500"
+                                    >
+                                        <span className="block truncate">{field.name}</span>
+                                    </li>
+                                ))}
+                                {isNewDetailedField && (
+                                    <li
+                                        onClick={selectNewDetailedField}
+                                        className="relative cursor-pointer select-none py-2 pl-3 pr-9 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-600 hover:text-white dark:hover:bg-indigo-500"
+                                    >
+                                        <span className="block truncate font-medium">
+                                            Use new: "{requirement.detailedField}"
+                                        </span>
+                                    </li>
+                                )}
+                                {!isNewDetailedField && filteredDetailedFields.length === 0 && (
+                                    <li className="relative select-none py-2 pl-3 pr-9 text-slate-500 dark:text-slate-400 italic">
+                                        No matches found
+                                    </li>
+                                )}
+                            </ul>
+                        )}
+                    </div>
+                    {getFieldError('detailedField') && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{getFieldError('detailedField').message}</p>}
+                  </div>
+                </>
+              )}
 
               {/* 6. Qualification Level (always visible, optional) */}
               <div className="md:col-span-2">
