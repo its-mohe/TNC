@@ -245,11 +245,13 @@ These reference/lookup tables share a common pattern:
 ### `profiles`
 | Policy | Roles | Command | Check |
 |--------|-------|---------|-------|
-| profiles_select_simple | authenticated | SELECT | `id = auth.uid() OR is_admin = true` |
+| profiles_select_simple | authenticated | SELECT | `id = auth.uid() OR is_admin_user()` |
 | profiles_insert_simple | authenticated | INSERT | `id = auth.uid()` |
+| profiles_insert_admin | authenticated | INSERT | `is_admin_user()` |
 | profiles_update_simple | authenticated | UPDATE | `id = auth.uid()` |
+| profiles_update_admin | authenticated | UPDATE | `is_admin_user()` |
 
-> **Note:** Users can only view their own profile, or all profiles if they are a super-admin. Admins cannot read each other's profiles unless `is_admin = true`.
+> **Note:** Users can view and manage their own profile. Admin users (role_id IS NOT NULL) can view and manage all profiles.
 
 ---
 
@@ -432,3 +434,4 @@ While anonymous users can read narrow fields, there are no explicit INSERT/UPDAT
 | 2026-02-19 | Dropped `"Enable write access for admins"` on `tnr_cycles` | Policy targeted the `public` role with `qual: true`, allowing anonymous users to write TNR cycles |
 | 2026-02-19 | Enabled RLS on `tnr_configurations`, added `"Admin only access to tnr_configurations"` | Table had no RLS — any user (including anon) could read/write all rows |
 | 2026-02-19 | Enabled RLS on `tnr_history`, added `"Admin only access to tnr_history"` | Table had no RLS — any user (including anon) could read/write all rows |
+| 2026-02-23 | Added `profiles_insert_admin` and `profiles_update_admin` on `profiles` | Existing policies only allowed users to manage their own profile; admins were blocked from inserting/updating other users' profiles (403 on upsert) |
