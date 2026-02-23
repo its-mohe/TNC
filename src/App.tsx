@@ -16,6 +16,7 @@ const OrganizationRegistration = React.lazy(() => import('./components/Step1Orga
 const LandingPage = React.lazy(() => import('./components/LandingPage'));
 const OtpVerification = React.lazy(() => import('./components/OtpVerification'));
 const VerificationStatus = React.lazy(() => import('./components/VerificationStatus'));
+const ResetPasswordScreen = React.lazy(() => import('./components/ResetPasswordScreen'));
 
 // --- DB row types (shapes returned by Supabase queries) ---
 type NameRow = { name: string };
@@ -260,6 +261,7 @@ const LoadingScreen = () => (
 const App: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
+  const [recoveryMode, setRecoveryMode] = useState(false);
   const [verificationData, setVerificationData] = useState<{ name: string; email: string; } | null>(null);
   
   const navigate = useNavigate();
@@ -268,8 +270,20 @@ const App: React.FC = () => {
 
   useEffect(() => {
     setIsAuthLoading(true);
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
         const currentUser = session?.user;
+        if (event === 'PASSWORD_RECOVERY') {
+            if (currentUser) {
+                setUser({
+                    name: currentUser.user_metadata?.full_name || currentUser.email!,
+                    email: currentUser.email!,
+                    provider: 'google'
+                });
+            }
+            setRecoveryMode(true);
+            setIsAuthLoading(false);
+            return;
+        }
         if (currentUser) {
             setUser({
                 name: currentUser.user_metadata?.full_name || currentUser.email!,
@@ -402,6 +416,13 @@ const App: React.FC = () => {
         message: "You have been successfully logged out.",
     });
     navigate('/');
+  };
+
+  const handleUpdatePassword = async (newPassword: string) => {
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw error;
+    await supabase.auth.signOut();
+    setRecoveryMode(false);
   };
 
   const handleNewSubmission = async (submissionData: Omit<FormData, 'organizationName' | 'organizationType' | 'organizationSector' | 'organizationLocation' | 'submissionId' | 'submissionDate'>) => {
@@ -538,6 +559,14 @@ const App: React.FC = () => {
   };
 
   const isLoading = isAuthLoading || isPublicDataLoading;
+
+  if (recoveryMode) {
+    return (
+      <Suspense fallback={<LoadingScreen />}>
+        <ResetPasswordScreen onUpdatePassword={handleUpdatePassword} />
+      </Suspense>
+    );
+  }
 
   if (isLoading) {
       return <LoadingScreen />;
