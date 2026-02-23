@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
 
   try {
     const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
-    const FROM_EMAIL = Deno.env.get('FROM_EMAIL') ?? 'TNR System <noreply@higher.edu.mv>';
+    const FROM_EMAIL = Deno.env.get('FROM_EMAIL') ?? 'TNR System <noreply@mohe.gov.mv>';
 
     if (!RESEND_API_KEY) {
       console.warn('RESEND_API_KEY not configured — skipping email');
