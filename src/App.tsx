@@ -261,7 +261,12 @@ const LoadingScreen = () => (
 const App: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
-  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(() => {
+    // Read the hash synchronously before Supabase's async _initialize() clears it.
+    // Implicit-flow recovery URLs look like: #access_token=xxx&type=recovery
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    return params.get('type') === 'recovery';
+  });
   const [verificationData, setVerificationData] = useState<{ name: string; email: string; } | null>(null);
   
   const navigate = useNavigate();
